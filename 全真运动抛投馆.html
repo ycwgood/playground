@@ -1,0 +1,1701 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>物理手感实验室 - 拟真抛投</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #f3f6fb;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      color: #0f172a;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    body.dark-mode {
+      background-color: #0b1120;
+      color: #f1f5f9;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: crosshair;
+    }
+
+    /* 玻璃拟态面板 - 默认白天高对比度 */
+    .glass-panel {
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1.5px solid rgba(15, 23, 42, 0.16);
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.12);
+      color: #0f172a;
+      transition: background 0.25s ease, border-color 0.25s ease, color 0.25s ease;
+    }
+
+    body.dark-mode .glass-panel {
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+      color: #f1f5f9;
+    }
+
+    /* 白天模式下的高对比度文字与按钮适配 */
+    body:not(.dark-mode) .text-white {
+      color: #0f172a !important;
+    }
+    body:not(.dark-mode) .text-slate-200,
+    body:not(.dark-mode) .text-slate-300 {
+      color: #1e293b !important;
+    }
+    body:not(.dark-mode) .text-slate-400,
+    body:not(.dark-mode) .text-slate-500 {
+      color: #475569 !important;
+    }
+    body:not(.dark-mode) .text-sky-300,
+    body:not(.dark-mode) .text-sky-200 {
+      color: #0284c7 !important;
+    }
+    body:not(.dark-mode) .text-amber-300,
+    body:not(.dark-mode) .text-amber-200 {
+      color: #b45309 !important;
+    }
+    body:not(.dark-mode) .text-emerald-300 {
+      color: #047857 !important;
+    }
+    body:not(.dark-mode) .bg-white\/5 {
+      background-color: rgba(15, 23, 42, 0.06) !important;
+    }
+    body:not(.dark-mode) .border-white\/10 {
+      border-color: rgba(15, 23, 42, 0.14) !important;
+    }
+    body:not(.dark-mode) .bg-white\/10 {
+      background-color: rgba(15, 23, 42, 0.1) !important;
+    }
+
+    /* 自定义滑块样式 */
+    input[type="range"].lab-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.22);
+      outline: none;
+    }
+    body.dark-mode input[type="range"].lab-slider {
+      background: rgba(148, 163, 184, 0.25);
+    }
+
+    input[type="range"].lab-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: #0284c7;
+      cursor: pointer;
+      border: 2px solid #ffffff;
+      box-shadow: 0 0 8px rgba(2, 132, 199, 0.55);
+      transition: transform 0.15s ease;
+    }
+    body.dark-mode input[type="range"].lab-slider::-webkit-slider-thumb {
+      background: #38bdf8;
+      border: 2px solid #0f172a;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.65);
+    }
+
+    input[type="range"].lab-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.2);
+    }
+
+    input[type="range"].lab-slider.amber::-webkit-slider-thumb {
+      background: #d97706;
+      box-shadow: 0 0 8px rgba(217, 119, 6, 0.55);
+    }
+    body.dark-mode input[type="range"].lab-slider.amber::-webkit-slider-thumb {
+      background: #fbbf24;
+      box-shadow: 0 0 10px rgba(251, 191, 36, 0.65);
+    }
+
+    /* 滚动条美化 */
+    .lab-scroll::-webkit-scrollbar {
+      width: 4px;
+    }
+    .lab-scroll::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.3);
+      border-radius: 4px;
+    }
+
+    /* 浮动提示动画 */
+    @keyframes floatUpFade {
+      0% { opacity: 0; transform: translate(-50%, 10px) scale(0.88); }
+      18% { opacity: 1; transform: translate(-50%, -10px) scale(1.06); }
+      80% { opacity: 1; transform: translate(-50%, -26px) scale(1); }
+      100% { opacity: 0; transform: translate(-50%, -44px) scale(0.95); }
+    }
+    .toast-anim {
+      animation: floatUpFade 1.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+  </style>
+</head>
+<body class="relative w-screen h-screen overflow-hidden bg-[#f3f6fb]">
+
+  <!-- 主物理画布 -->
+  <canvas id="simCanvas"></canvas>
+
+  <!-- 顶部 HUD 栏：模式切换 & 实时数据 -->
+  <header class="pointer-events-none fixed top-0 left-0 right-0 z-20 flex flex-wrap items-start justify-between gap-2 p-3 sm:p-4">
+    <!-- 左侧：标题与模式切换 -->
+    <div class="pointer-events-auto flex flex-col gap-2">
+      <div class="glass-panel flex items-center gap-3 rounded-2xl px-3.5 py-2">
+        <div class="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-sky-400 to-indigo-500 text-base shadow-lg shadow-sky-500/25">
+          ⚡
+        </div>
+        <div>
+          <h1 class="text-sm font-bold tracking-wide text-white sm:text-base">物理手感实验室</h1>
+          <p class="text-[10px] text-slate-400 sm:text-[11px]">拟真抛投 · 马格努斯效应 · 刚体碰撞</p>
+        </div>
+      </div>
+
+      <!-- 模式切换标签 -->
+      <div class="glass-panel inline-flex items-center gap-1 rounded-2xl p-1">
+        <button data-mode="hoop" class="mode-btn rounded-xl px-3 py-1.5 text-xs font-medium transition-all bg-sky-500/20 text-sky-300 border border-sky-400/30">
+          🏀 投篮挑战
+        </button>
+        <button data-mode="pins" class="mode-btn rounded-xl px-3 py-1.5 text-xs font-medium transition-all text-slate-300 hover:text-white border border-transparent">
+          🎳 保龄球瓶
+        </button>
+        <button data-mode="sandbox" class="mode-btn rounded-xl px-3 py-1.5 text-xs font-medium transition-all text-slate-300 hover:text-white border border-transparent">
+          🧪 自由沙盒
+        </button>
+      </div>
+    </div>
+
+    <!-- 中间：比分 / 击倒提示 -->
+    <div id="hudScoreBox" class="pointer-events-auto glass-panel flex items-center gap-4 rounded-2xl px-4 py-2">
+      <div class="text-center">
+        <div class="text-[10px] uppercase tracking-wider text-slate-400" id="scoreLabel1">得分</div>
+        <div class="text-lg font-bold leading-tight text-amber-400 tabular-nums" id="scoreVal">0</div>
+      </div>
+      <div class="h-6 w-px bg-white/10"></div>
+      <div class="text-center">
+        <div class="text-[10px] uppercase tracking-wider text-slate-400" id="scoreLabel2">连中</div>
+        <div class="text-lg font-bold leading-tight text-sky-400 tabular-nums" id="streakVal">0</div>
+      </div>
+      <div class="h-6 w-px bg-white/10 hidden sm:block"></div>
+      <div class="text-center hidden sm:block">
+        <div class="text-[10px] uppercase tracking-wider text-slate-400">风速</div>
+        <div class="text-sm font-semibold leading-tight text-emerald-300 tabular-nums" id="windHudVal">0.0 m/s</div>
+      </div>
+    </div>
+
+    <!-- 右侧：快捷功能按钮 -->
+    <div class="pointer-events-auto flex items-center gap-2">
+      <button id="themeToggleBtn" title="切换白天/夜晚模式" class="glass-panel flex items-center gap-1.5 rounded-xl border-amber-500/40 bg-amber-500/15 px-3 py-2 text-xs font-semibold text-amber-800 transition-all hover:bg-amber-500/25 active:scale-95">
+        <span id="themeIcon">☀️</span>
+        <span id="themeText">白天模式</span>
+      </button>
+      <button id="slowMoBtn" title="慢动作 (0.3x)" class="glass-panel flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-medium text-slate-200 transition-all hover:bg-white/10 active:scale-95">
+        <span>⏱</span>
+        <span class="hidden sm:inline">慢动作</span>
+      </button>
+      <button id="soundBtn" title="音效开关" class="glass-panel flex items-center justify-center rounded-xl px-3 py-2 text-xs font-medium text-slate-200 transition-all hover:bg-white/10 active:scale-95">
+        🔊
+      </button>
+      <button id="resetBtn" title="重置当前场景" class="glass-panel flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-medium text-slate-200 transition-all hover:bg-white/10 active:scale-95">
+        <span>↻</span>
+        <span class="hidden sm:inline">重置</span>
+      </button>
+      <button id="toggleLabBtn" class="glass-panel flex items-center gap-1.5 rounded-xl border-sky-400/30 bg-sky-500/15 px-3 py-2 text-xs font-semibold text-sky-300 transition-all hover:bg-sky-500/25 active:scale-95">
+        <span>⚙️</span>
+        <span>参数实验室</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- 右侧可折叠：物理参数实验室面板 -->
+  <aside id="labPanel" class="fixed right-3 top-20 bottom-20 z-30 w-72 max-w-[calc(100vw-24px)] translate-x-[115%] transition-transform duration-300 ease-out sm:right-4">
+    <div class="glass-panel lab-scroll flex h-full flex-col gap-4 overflow-y-auto rounded-2xl p-4 text-xs">
+      <div class="flex items-center justify-between border-b border-white/10 pb-2.5">
+        <span class="font-semibold text-white text-sm">物理参数调试</span>
+        <button id="closeLabBtn" class="rounded-lg px-2 py-1 text-slate-400 hover:bg-white/10 hover:text-white">✕</button>
+      </div>
+
+      <!-- 重力预设 -->
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-slate-300 font-medium">重力加速度 (g)</span>
+          <span id="gravityReadout" class="font-mono text-sky-300">9.8 m/s²</span>
+        </div>
+        <div class="grid grid-cols-4 gap-1.5">
+          <button data-g="9.8" class="grav-btn rounded-lg border border-sky-400/40 bg-sky-500/20 py-1.5 text-[11px] font-medium text-sky-200 transition">地球</button>
+          <button data-g="1.6" class="grav-btn rounded-lg border border-white/10 bg-white/5 py-1.5 text-[11px] font-medium text-slate-300 hover:bg-white/10 transition">月球</button>
+          <button data-g="3.7" class="grav-btn rounded-lg border border-white/10 bg-white/5 py-1.5 text-[11px] font-medium text-slate-300 hover:bg-white/10 transition">火星</button>
+          <button data-g="0" class="grav-btn rounded-lg border border-white/10 bg-white/5 py-1.5 text-[11px] font-medium text-slate-300 hover:bg-white/10 transition">无重力</button>
+        </div>
+        <input id="gravitySlider" type="range" min="0" max="20" step="0.1" value="9.8" class="lab-slider" />
+      </div>
+
+      <!-- 空气阻力 -->
+      <div class="space-y-1.5">
+        <div class="flex items-center justify-between">
+          <span class="text-slate-300 font-medium">空气阻力系数</span>
+          <span id="dragReadout" class="font-mono text-sky-300">1.0x</span>
+        </div>
+        <input id="dragSlider" type="range" min="0" max="3" step="0.05" value="1" class="lab-slider" />
+      </div>
+
+      <!-- 风力 -->
+      <div class="space-y-1.5">
+        <div class="flex items-center justify-between">
+          <span class="text-slate-300 font-medium">水平风力 (Wind)</span>
+          <span id="windReadout" class="font-mono text-emerald-300">0.0 m/s</span>
+        </div>
+        <input id="windSlider" type="range" min="-15" max="15" step="0.5" value="0" class="lab-slider" />
+      </div>
+
+      <!-- 弹性系数 -->
+      <div class="space-y-1.5">
+        <div class="flex items-center justify-between">
+          <span class="text-slate-300 font-medium">弹性系数倍率</span>
+          <span id="restitutionReadout" class="font-mono text-amber-300">1.0x</span>
+        </div>
+        <input id="restitutionSlider" type="range" min="0.2" max="1.35" step="0.05" value="1" class="lab-slider amber" />
+      </div>
+
+      <!-- 摩擦力 -->
+      <div class="space-y-1.5">
+        <div class="flex items-center justify-between">
+          <span class="text-slate-300 font-medium">表面摩擦力</span>
+          <span id="frictionReadout" class="font-mono text-sky-300">0.45</span>
+        </div>
+        <input id="frictionSlider" type="range" min="0.05" max="1.0" step="0.05" value="0.45" class="lab-slider" />
+      </div>
+
+      <!-- 辅助开关 -->
+      <div class="space-y-2 border-t border-white/10 pt-3">
+        <label class="flex cursor-pointer items-center justify-between">
+          <span class="text-slate-300">轨迹预测线与残影</span>
+          <input id="trailToggle" type="checkbox" checked class="h-4 w-4 accent-sky-400 rounded" />
+        </label>
+        <label class="flex cursor-pointer items-center justify-between">
+          <span class="text-slate-300">显示受力/速度矢量</span>
+          <input id="vectorToggle" type="checkbox" class="h-4 w-4 accent-sky-400 rounded" />
+        </label>
+      </div>
+
+      <!-- 沙盒快捷按钮 -->
+      <div class="space-y-2 border-t border-white/10 pt-3">
+        <span class="text-slate-400 text-[11px]">快捷操作</span>
+        <div class="grid grid-cols-2 gap-1.5">
+          <button id="spawnBallBtn" class="rounded-lg border border-white/10 bg-white/5 py-1.5 text-[11px] text-slate-200 hover:bg-white/10 transition">+ 新增一个球</button>
+          <button id="clearBallsBtn" class="rounded-lg border border-white/10 bg-white/5 py-1.5 text-[11px] text-slate-200 hover:bg-white/10 transition">清空多余球体</button>
+        </div>
+      </div>
+
+      <!-- 操作说明 -->
+      <div class="rounded-xl bg-white/5 p-2.5 text-[11px] leading-relaxed text-slate-400">
+        <p class="font-medium text-slate-200 mb-1">💡 手感操作技巧</p>
+        <p>• <b class="text-slate-300">弹弓拉射</b>：在球附近或发射区按住并向后拖拽，松开投掷。</p>
+        <p>• <b class="text-slate-300">旋转弧线</b>：使用底部旋转滑块或键盘 <kbd class="rounded bg-white/10 px-1 text-slate-200">Q</kbd>/<kbd class="rounded bg-white/10 px-1 text-slate-200">E</kbd> 施加前旋/后旋，体验马格努斯弯曲。</p>
+        <p>• <b class="text-slate-300">直接拨动</b>：拖动已落地的球可随时甩出。</p>
+      </div>
+    </div>
+  </aside>
+
+  <!-- 底部操作栏：球类切换 + 旋转/弧线控制 -->
+  <footer class="pointer-events-none fixed bottom-0 left-0 right-0 z-20 flex flex-wrap items-end justify-between gap-2 p-3 sm:p-4">
+    <!-- 球类选择器 -->
+    <div class="pointer-events-auto glass-panel flex items-center gap-1.5 rounded-2xl p-1.5">
+      <button data-ball="basketball" class="ball-btn flex items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-500/20 px-3 py-1.5 text-xs font-medium text-amber-200 transition-all">
+        <span>🏀</span><span class="hidden sm:inline">篮球</span>
+      </button>
+      <button data-ball="tennis" class="ball-btn flex items-center gap-1.5 rounded-xl border border-transparent px-3 py-1.5 text-xs font-medium text-slate-300 transition-all hover:bg-white/10 hover:text-white">
+        <span>🎾</span><span class="hidden sm:inline">网球</span>
+      </button>
+      <button data-ball="bowling" class="ball-btn flex items-center gap-1.5 rounded-xl border border-transparent px-3 py-1.5 text-xs font-medium text-slate-300 transition-all hover:bg-white/10 hover:text-white">
+        <span>🎳</span><span class="hidden sm:inline">保龄球</span>
+      </button>
+      <button data-ball="pingpong" class="ball-btn flex items-center gap-1.5 rounded-xl border border-transparent px-3 py-1.5 text-xs font-medium text-slate-300 transition-all hover:bg-white/10 hover:text-white">
+        <span>🏓</span><span class="hidden sm:inline">乒乓球</span>
+      </button>
+    </div>
+
+    <!-- 旋转 / 马格努斯效应控制条 -->
+    <div class="pointer-events-auto glass-panel flex items-center gap-3 rounded-2xl px-3.5 py-2">
+      <div class="flex flex-col">
+        <div class="flex items-center justify-between gap-2 text-[10px]">
+          <span class="text-slate-400">出手旋转 (Q/E)</span>
+          <span id="spinReadout" class="font-mono text-amber-300">0 rad/s</span>
+        </div>
+        <div class="flex items-center gap-2 mt-1">
+          <span class="text-[10px] text-slate-500">后旋</span>
+          <input id="spinSlider" type="range" min="-28" max="28" step="1" value="0" class="lab-slider amber w-24 sm:w-32" />
+          <span class="text-[10px] text-slate-500">前旋</span>
+        </div>
+      </div>
+      <button id="spinResetBtn" title="归零旋转" class="rounded-lg bg-white/5 px-2 py-1 text-[10px] text-slate-300 hover:bg-white/15">归零</button>
+    </div>
+  </footer>
+
+  <!-- 浮动反馈消息容器 -->
+  <div id="toastLayer" class="pointer-events-none fixed inset-0 z-40"></div>
+
+  <script>
+    (() => {
+      // ============================================================
+      // 1. 常量与球类真实物理参数定义 (1米 ≈ 110像素)
+      // ============================================================
+      const PIXELS_PER_METER = 110;
+
+      const BALL_TYPES = {
+        basketball: {
+          id: 'basketball',
+          name: '篮球',
+          radius: 22,
+          mass: 0.62,          // kg
+          restitution: 0.78,   // 弹性系数
+          dragCoeff: 0.47,     // 球体阻力系数
+          magnusCoeff: 0.16,   // 马格努斯系数
+          color: '#ea580c',
+          accent: '#1e1b18'
+        },
+        tennis: {
+          id: 'tennis',
+          name: '网球',
+          radius: 13,
+          mass: 0.058,
+          restitution: 0.84,
+          dragCoeff: 0.68,     // 毛茸茸高风阻
+          magnusCoeff: 0.42,   // 超强弧线旋转效应
+          color: '#a3e635',
+          accent: '#f7fee7'
+        },
+        bowling: {
+          id: 'bowling',
+          name: '保龄球',
+          radius: 24,
+          mass: 6.4,           // 非常沉重
+          restitution: 0.30,   // 低弹性
+          dragCoeff: 0.45,
+          magnusCoeff: 0.08,
+          color: '#1e293b',
+          accent: '#38bdf8'
+        },
+        pingpong: {
+          id: 'pingpong',
+          name: '乒乓球',
+          radius: 10,
+          mass: 0.0027,        // 极轻
+          restitution: 0.92,   // 极高弹性
+          dragCoeff: 0.55,
+          magnusCoeff: 0.52,   // 极强旋转漂移
+          color: '#f8fafc',
+          accent: '#fb923c'
+        }
+      };
+
+      // ============================================================
+      // 2. Web Audio 实时合成音效引擎 (无外部音频资源)
+      // ============================================================
+      class SoundEngine {
+        constructor() {
+          this.ctx = null;
+          this.enabled = true;
+        }
+        init() {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) this.ctx = new AudioCtx();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume();
+          }
+        }
+        playBounce(ballId, intensity) {
+          if (!this.enabled || !this.ctx || intensity < 0.06) return;
+          const now = this.ctx.currentTime;
+          const vol = Math.min(0.65, intensity * 0.55);
+
+          if (ballId === 'basketball') {
+            // 空心低沉咚声
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(145 + intensity * 40, now);
+            osc.frequency.exponentialRampToValueAtTime(52, now + 0.13);
+            gain.gain.setValueAtTime(vol, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+            osc.connect(gain).connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.16);
+          } else if (ballId === 'tennis') {
+            // 清脆弹跳声
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(420 + intensity * 120, now);
+            osc.frequency.exponentialRampToValueAtTime(190, now + 0.075);
+            gain.gain.setValueAtTime(vol * 0.65, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+            osc.connect(gain).connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.09);
+          } else if (ballId === 'bowling') {
+            // 沉重轰响
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(92, now);
+            osc.frequency.exponentialRampToValueAtTime(32, now + 0.22);
+            gain.gain.setValueAtTime(Math.min(0.85, vol * 1.3), now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+            osc.connect(gain).connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.25);
+          } else {
+            // 乒乓球清脆咔哒声
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(1350 + Math.random() * 220, now);
+            osc.frequency.exponentialRampToValueAtTime(780, now + 0.032);
+            gain.gain.setValueAtTime(vol * 0.5, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+            osc.connect(gain).connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.045);
+          }
+        }
+        playRim(intensity) {
+          if (!this.enabled || !this.ctx || intensity < 0.05) return;
+          const now = this.ctx.currentTime;
+          const vol = Math.min(0.55, intensity * 0.5);
+          // 金属篮筐撞击泛音
+          [320, 615, 980].forEach((freq, idx) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = idx === 0 ? 'square' : 'triangle';
+            osc.frequency.setValueAtTime(freq, now);
+            osc.frequency.exponentialRampToValueAtTime(freq * 0.92, now + 0.14);
+            gain.gain.setValueAtTime(vol / (idx + 1.5), now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+            osc.connect(gain).connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.17);
+          });
+        }
+        playSwish() {
+          if (!this.enabled || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          // 刷网白噪声滤波
+          const bufferSize = this.ctx.sampleRate * 0.28;
+          const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+          const data = buffer.getChannelData(0);
+          for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+          const noise = this.ctx.createBufferSource();
+          noise.buffer = buffer;
+
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.setValueAtTime(2200, now);
+          filter.frequency.exponentialRampToValueAtTime(850, now + 0.25);
+          filter.Q.value = 1.4;
+
+          const gain = this.ctx.createGain();
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(0.32, now + 0.04);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+
+          noise.connect(filter).connect(gain).connect(this.ctx.destination);
+          noise.start(now);
+        }
+        playPinHit(intensity) {
+          if (!this.enabled || !this.ctx || intensity < 0.05) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(540 + Math.random() * 140, now);
+          osc.frequency.exponentialRampToValueAtTime(210, now + 0.09);
+          gain.gain.setValueAtTime(Math.min(0.45, intensity * 0.4), now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+          osc.connect(gain).connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.11);
+        }
+      }
+
+      const sound = new SoundEngine();
+
+      // ============================================================
+      // 3. 全局状态与画布初始化
+      // ============================================================
+      const canvas = document.getElementById('simCanvas');
+      const ctx = canvas.getContext('2d');
+
+      let W = window.innerWidth;
+      let H = window.innerHeight;
+      let floorY = H - 84;
+
+      const state = {
+        mode: 'hoop',              // 'hoop' | 'pins' | 'sandbox'
+        theme: 'day',              // 'day' (默认白天高对比度) | 'night'
+        ballType: 'basketball',
+        gravity: 9.8,              // m/s²
+        airDragMult: 1.0,
+        wind: 0.0,                 // m/s
+        restitutionMult: 1.0,
+        friction: 0.45,
+        spinSetting: 0,            // rad/s
+        showTrail: true,
+        showVectors: false,
+        slowMo: false,
+        score: 0,
+        streak: 0,
+        shake: 0,
+        lastTime: performance.now()
+      };
+
+      let balls = [];
+      let particles = [];
+      let windParticles = [];
+      let pins = [];
+      let hoop = null;
+      let netNodes = [];
+      let netConstraints = [];
+      let hitBackboardThisShot = false;
+      let hitRimThisShot = false;
+      let scoreCooldown = 0;
+
+      // 拖拽交互状态
+      let dragging = false;
+      let dragBall = null;
+      let dragStart = { x: 0, y: 0 };
+      let dragCurrent = { x: 0, y: 0 };
+
+      // 发射区中心点
+      function getLaunchPos() {
+        return { x: Math.max(110, W * 0.19), y: floorY - 125 };
+      }
+
+      function resizeCanvas() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        W = window.innerWidth;
+        H = window.innerHeight;
+        canvas.width = W * dpr;
+        canvas.height = H * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        floorY = H - 86;
+        setupModeObjects();
+      }
+
+      // 初始化风力粒子
+      function initWindParticles() {
+        windParticles = [];
+        for (let i = 0; i < 42; i++) {
+          windParticles.push({
+            x: Math.random() * W,
+            y: Math.random() * (H - 80),
+            len: 14 + Math.random() * 26,
+            speedMult: 0.7 + Math.random() * 0.7,
+            alpha: 0.08 + Math.random() * 0.16
+          });
+        }
+      }
+
+      // 创建球体对象
+      function createBall(typeId, x, y) {
+        const spec = BALL_TYPES[typeId];
+        return {
+          type: typeId,
+          spec,
+          x, y,
+          vx: 0, vy: 0,
+          angle: 0,
+          omega: 0,        // 角速度 rad/s
+          trail: [],
+          scored: false,
+          inAir: false,
+          held: false
+        };
+      }
+
+      // ============================================================
+      // 4. 场景构建：投篮框 + Verlet 物理球网 / 保龄球瓶
+      // ============================================================
+      function setupHoop() {
+        const rimX = W - Math.max(130, W * 0.18);
+        const rimY = Math.max(185, floorY - 265);
+        const rimRadius = 38; // 篮筐半宽
+
+        hoop = {
+          rimLeft: { x: rimX - rimRadius, y: rimY, r: 5.5 },
+          rimRight: { x: rimX + rimRadius, y: rimY, r: 5.5 },
+          backboard: {
+            x: rimX + rimRadius + 14,
+            y: rimY - 76,
+            w: 12,
+            h: 128
+          },
+          poleX: rimX + rimRadius + 24,
+          centerX: rimX,
+          rimY: rimY,
+          rimRadius: rimRadius
+        };
+
+        // 构建 Verlet 物理球网网格 (6列 x 5行)
+        netNodes = [];
+        netConstraints = [];
+        const cols = 6;
+        const rows = 5;
+        const topW = rimRadius * 1.85;
+        const botW = rimRadius * 1.05;
+        const netH = 56;
+
+        for (let r = 0; r < rows; r++) {
+          const t = r / (rows - 1);
+          const rowW = topW * (1 - t) + botW * t;
+          for (let c = 0; c < cols; c++) {
+            const u = c / (cols - 1) - 0.5;
+            const x = rimX + u * rowW;
+            const y = rimY + 2 + t * netH;
+            netNodes.push({
+              x, y,
+              oldX: x, oldY: y,
+              pinned: r === 0
+            });
+          }
+        }
+        const idx = (r, c) => r * cols + c;
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            if (c < cols - 1) {
+              const a = netNodes[idx(r, c)];
+              const b = netNodes[idx(r, c + 1)];
+              netConstraints.push({ a, b, len: Math.hypot(b.x - a.x, b.y - a.y) });
+            }
+            if (r < rows - 1) {
+              const a = netNodes[idx(r, c)];
+              const b = netNodes[idx(r + 1, c)];
+              netConstraints.push({ a, b, len: Math.hypot(b.x - a.x, b.y - a.y) });
+            }
+          }
+        }
+      }
+
+      function setupPins() {
+        pins = [];
+        const baseX = W - Math.max(170, W * 0.22);
+        const platformY = floorY;
+        const pinW = 16;
+        const pinH = 54;
+        // 堆叠成 4-3-2-1 金字塔造型
+        const layers = [4, 3, 2, 1];
+        layers.forEach((count, row) => {
+          const y = platformY - pinH / 2 - row * (pinH + 1);
+          const startX = baseX - ((count - 1) * (pinW + 14)) / 2;
+          for (let i = 0; i < count; i++) {
+            pins.push({
+              x: startX + i * (pinW + 14),
+              y,
+              vx: 0, vy: 0,
+              angle: 0, omega: 0,
+              w: pinW, h: pinH,
+              mass: 1.15,
+              knocked: false
+            });
+          }
+        });
+      }
+
+      function setupModeObjects() {
+        setupHoop();
+        setupPins();
+        if (balls.length === 0) {
+          const lp = getLaunchPos();
+          balls.push(createBall(state.ballType, lp.x, lp.y));
+        }
+      }
+
+      function resetScene(fullResetScore = false) {
+        if (fullResetScore) {
+          state.score = 0;
+          state.streak = 0;
+          updateScoreUI();
+        }
+        const lp = getLaunchPos();
+        balls = [createBall(state.ballType, lp.x, lp.y)];
+        particles = [];
+        hitBackboardThisShot = false;
+        hitRimThisShot = false;
+        scoreCooldown = 0;
+        if (state.mode === 'pins') setupPins();
+        if (state.mode === 'hoop') setupHoop();
+      }
+
+      // ============================================================
+      // 5. UI 反馈与粒子特效
+      // ============================================================
+      function showToast(text, colorClass = 'text-amber-300') {
+        const el = document.createElement('div');
+        el.className = `toast-anim fixed left-1/2 top-[30%] text-2xl sm:text-3xl font-extrabold tracking-wide drop-shadow-[0_4px_18px_rgba(0,0,0,0.8)] ${colorClass}`;
+        el.textContent = text;
+        document.getElementById('toastLayer').appendChild(el);
+        setTimeout(() => el.remove(), 1600);
+      }
+
+      function spawnSparks(x, y, color, count = 10, speed = 220) {
+        for (let i = 0; i < count; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const spd = (0.35 + Math.random() * 0.85) * speed;
+          particles.push({
+            x, y,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd - 40,
+            life: 1,
+            decay: 1.6 + Math.random() * 1.4,
+            size: 2 + Math.random() * 3,
+            color
+          });
+        }
+      }
+
+      function updateScoreUI() {
+        document.getElementById('scoreVal').textContent = state.score;
+        document.getElementById('streakVal').textContent = state.streak;
+        document.getElementById('windHudVal').textContent = `${state.wind >= 0 ? '+' : ''}${state.wind.toFixed(1)} m/s`;
+        const l1 = document.getElementById('scoreLabel1');
+        const l2 = document.getElementById('scoreLabel2');
+        if (state.mode === 'hoop') {
+          l1.textContent = '得分';
+          l2.textContent = '连中';
+        } else if (state.mode === 'pins') {
+          l1.textContent = '击倒';
+          l2.textContent = '球瓶';
+        } else {
+          l1.textContent = '球体';
+          l2.textContent = '重力';
+          document.getElementById('scoreVal').textContent = balls.length;
+          document.getElementById('streakVal').textContent = state.gravity.toFixed(1);
+        }
+      }
+
+      // ============================================================
+      // 6. 子步进刚体物理引擎 (重力 / 风阻 / 马格努斯 / 碰撞)
+      // ============================================================
+      function stepPhysics(dt) {
+        const subSteps = 6;
+        const h = dt / subSteps;
+        if (scoreCooldown > 0) scoreCooldown -= dt;
+
+        for (let s = 0; s < subSteps; s++) {
+          for (let b of balls) {
+            if (b.held) continue;
+
+            const spec = b.spec;
+            // 1. 重力加速度 (px/s²)
+            b.vy += state.gravity * PIXELS_PER_METER * h;
+
+            // 2. 空气阻力 (二次方阻力 + 风速)
+            const airDensity = 1.225 * state.airDragMult;
+            const relVx = (b.vx / PIXELS_PER_METER) - state.wind;
+            const relVy = b.vy / PIXELS_PER_METER;
+            const speed = Math.hypot(relVx, relVy);
+            if (speed > 0.001) {
+              const rM = spec.radius / PIXELS_PER_METER;
+              const area = Math.PI * rM * rM;
+              const dragForce = 0.5 * airDensity * spec.dragCoeff * area * speed * speed;
+              const dragAx = -(dragForce / spec.mass) * (relVx / speed);
+              const dragAy = -(dragForce / spec.mass) * (relVy / speed);
+              b.vx += dragAx * PIXELS_PER_METER * h;
+              b.vy += dragAy * PIXELS_PER_METER * h;
+            }
+
+            // 3. 马格努斯效应 (旋转产生横向升力/弧线)
+            if (Math.abs(b.omega) > 0.1 && speed > 0.1) {
+              const magnusScale = spec.magnusCoeff * airDensity * (spec.radius / PIXELS_PER_METER) * 0.025 / Math.max(0.015, spec.mass);
+              // 垂直于相对速度方向的力 (前旋下坠、后旋上飘)
+              const mAx = -b.omega * relVy * magnusScale;
+              const mAy = b.omega * relVx * magnusScale;
+              b.vx += Math.max(-1800, Math.min(1800, mAx * PIXELS_PER_METER)) * h;
+              b.vy += Math.max(-1800, Math.min(1800, mAy * PIXELS_PER_METER)) * h;
+            }
+
+            // 4. 积分位置与角度
+            const prevY = b.y;
+            b.x += b.vx * h;
+            b.y += b.vy * h;
+            b.angle += b.omega * h;
+            b.omega *= Math.pow(0.92, h); // 空气旋转阻尼
+
+            // 5. 边界碰撞：地板
+            const e = Math.min(0.98, spec.restitution * state.restitutionMult);
+            if (b.y + spec.radius > floorY) {
+              b.y = floorY - spec.radius;
+              const impact = Math.abs(b.vy);
+              if (impact > 45) {
+                const intensity = Math.min(1, impact / 650);
+                sound.playBounce(b.type, intensity);
+                if (impact > 240) {
+                  spawnSparks(b.x, floorY - 2, spec.color, Math.floor(4 + intensity * 6), 140);
+                  if (b.type === 'bowling' && impact > 280) state.shake = Math.max(state.shake, intensity * 7);
+                }
+              }
+              b.vy = -b.vy * e;
+              // 库仑摩擦与滚动角速度耦合
+              const tangVel = b.vx - b.omega * spec.radius;
+              b.vx -= tangVel * Math.min(0.45, state.friction * 0.55);
+              b.omega = (b.vx / spec.radius) * 0.96;
+              if (Math.abs(b.vy) < 28) b.vy = 0;
+              b.inAir = false;
+            }
+
+            // 左右墙与天花板
+            if (b.x - spec.radius < 0) {
+              b.x = spec.radius;
+              b.vx = Math.abs(b.vx) * e;
+              sound.playBounce(b.type, Math.min(1, Math.abs(b.vx) / 700));
+            } else if (b.x + spec.radius > W) {
+              b.x = W - spec.radius;
+              b.vx = -Math.abs(b.vx) * e;
+              sound.playBounce(b.type, Math.min(1, Math.abs(b.vx) / 700));
+            }
+            if (b.y - spec.radius < 0) {
+              b.y = spec.radius;
+              b.vy = Math.abs(b.vy) * e;
+            }
+
+            // 6. 投篮模式：篮筐、篮板与得分判定
+            if (state.mode === 'hoop' && hoop) {
+              // 篮板碰撞
+              const bb = hoop.backboard;
+              const closestX = Math.max(bb.x, Math.min(b.x, bb.x + bb.w));
+              const closestY = Math.max(bb.y, Math.min(b.y, bb.y + bb.h));
+              const dx = b.x - closestX;
+              const dy = b.y - closestY;
+              const dist = Math.hypot(dx, dy);
+              if (dist < spec.radius && dist > 0.0001) {
+                const nx = dx / dist;
+                const ny = dy / dist;
+                b.x += nx * (spec.radius - dist);
+                b.y += ny * (spec.radius - dist);
+                const vn = b.vx * nx + b.vy * ny;
+                if (vn < 0) {
+                  b.vx -= (1 + e * 0.85) * vn * nx;
+                  b.vy -= (1 + e * 0.85) * vn * ny;
+                  b.omega += (b.vy * nx - b.vx * ny) * 0.004;
+                  hitBackboardThisShot = true;
+                  sound.playRim(Math.min(1, Math.abs(vn) / 600));
+                  spawnSparks(closestX, closestY, '#e2e8f0', 5, 110);
+                }
+              }
+
+              // 左右篮筐铁圈点碰撞
+              [hoop.rimLeft, hoop.rimRight].forEach(rim => {
+                const rdx = b.x - rim.x;
+                const rdy = b.y - rim.y;
+                const rDist = Math.hypot(rdx, rdy);
+                const minDist = spec.radius + rim.r;
+                if (rDist < minDist && rDist > 0.0001) {
+                  const nx = rdx / rDist;
+                  const ny = rdy / rDist;
+                  b.x += nx * (minDist - rDist);
+                  b.y += ny * (minDist - rDist);
+                  const vn = b.vx * nx + b.vy * ny;
+                  if (vn < 0) {
+                    b.vx -= (1 + e * 0.72) * vn * nx;
+                    b.vy -= (1 + e * 0.72) * vn * ny;
+                    hitRimThisShot = true;
+                    sound.playRim(Math.min(1, Math.abs(vn) / 520));
+                    spawnSparks(rim.x, rim.y, '#fb923c', 6, 130);
+                  }
+                }
+              });
+
+              // 球穿过球网推动 Verlet 节点
+              for (let n of netNodes) {
+                if (n.pinned) continue;
+                const ndx = n.x - b.x;
+                const ndy = n.y - b.y;
+                const nd = Math.hypot(ndx, ndy);
+                const pushR = spec.radius + 6;
+                if (nd < pushR && nd > 0.001) {
+                  const nx = ndx / nd;
+                  const ny = ndy / nd;
+                  n.x = b.x + nx * pushR;
+                  n.y = b.y + ny * pushR;
+                }
+              }
+
+              // 进球判定 (从上往下穿过篮筐中心)
+              if (
+                b.vy > 0 &&
+                prevY <= hoop.rimY &&
+                b.y > hoop.rimY &&
+                b.x > hoop.rimLeft.x + 6 &&
+                b.x < hoop.rimRight.x - 6 &&
+                scoreCooldown <= 0
+              ) {
+                scoreCooldown = 0.85;
+                state.streak += 1;
+                const pts = 2 + (state.streak > 1 ? 1 : 0);
+                state.score += pts;
+                sound.playSwish();
+                spawnSparks(hoop.centerX, hoop.rimY + 12, '#fbbf24', 22, 260);
+                spawnSparks(hoop.centerX, hoop.rimY + 12, '#38bdf8', 16, 220);
+                if (!hitRimThisShot && !hitBackboardThisShot) {
+                  showToast('🔥 空心入网！SWISH', 'text-amber-300');
+                } else if (hitBackboardThisShot) {
+                  showToast('✨ 打板命中！', 'text-sky-300');
+                } else {
+                  showToast('👏 进球得分！', 'text-emerald-300');
+                }
+                hitBackboardThisShot = false;
+                hitRimThisShot = false;
+                updateScoreUI();
+              }
+            }
+
+            // 7. 保龄球瓶碰撞
+            if (state.mode === 'pins') {
+              for (let p of pins) {
+                const dx = b.x - p.x;
+                const dy = b.y - p.y;
+                const minDist = spec.radius + 14;
+                const dist = Math.hypot(dx, dy);
+                if (dist < minDist && dist > 0.001) {
+                  const nx = dx / dist;
+                  const ny = dy / dist;
+                  const overlap = minDist - dist;
+                  const totalMass = spec.mass + p.mass;
+                  b.x += nx * overlap * (p.mass / totalMass);
+                  b.y += ny * overlap * (p.mass / totalMass);
+                  p.x -= nx * overlap * (spec.mass / totalMass);
+                  p.y -= ny * overlap * (spec.mass / totalMass);
+
+                  const rvx = b.vx - p.vx;
+                  const rvy = b.vy - p.vy;
+                  const vn = rvx * nx + rvy * ny;
+                  if (vn < 0) {
+                    const j = -(1 + 0.65) * vn / (1 / spec.mass + 1 / p.mass);
+                    b.vx += (j / spec.mass) * nx;
+                    b.vy += (j / spec.mass) * ny;
+                    p.vx -= (j / p.mass) * nx;
+                    p.vy -= (j / p.mass) * ny;
+                    p.omega += (nx * 4 + (Math.random() - 0.5) * 6);
+                    if (!p.knocked && Math.hypot(p.vx, p.vy) > 40) {
+                      p.knocked = true;
+                      state.score = pins.filter(x => x.knocked).length;
+                      state.streak = pins.length;
+                      updateScoreUI();
+                    }
+                    sound.playPinHit(Math.min(1, Math.abs(vn) / 480));
+                    spawnSparks(p.x, p.y, '#f8fafc', 5, 130);
+                  }
+                }
+              }
+            }
+          }
+
+          // 球与球之间弹性碰撞
+          for (let i = 0; i < balls.length; i++) {
+            for (let j = i + 1; j < balls.length; j++) {
+              const a = balls[i];
+              const b = balls[j];
+              const dx = b.x - a.x;
+              const dy = b.y - a.y;
+              const dist = Math.hypot(dx, dy);
+              const minDist = a.spec.radius + b.spec.radius;
+              if (dist < minDist && dist > 0.001) {
+                const nx = dx / dist;
+                const ny = dy / dist;
+                const overlap = minDist - dist;
+                const tm = a.spec.mass + b.spec.mass;
+                a.x -= nx * overlap * (b.spec.mass / tm);
+                a.y -= ny * overlap * (b.spec.mass / tm);
+                b.x += nx * overlap * (a.spec.mass / tm);
+                b.y += ny * overlap * (a.spec.mass / tm);
+
+                const vn = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+                if (vn < 0) {
+                  const e = 0.8 * state.restitutionMult;
+                  const imp = -(1 + e) * vn / (1 / a.spec.mass + 1 / b.spec.mass);
+                  a.vx -= (imp / a.spec.mass) * nx;
+                  a.vy -= (imp / a.spec.mass) * ny;
+                  b.vx += (imp / b.spec.mass) * nx;
+                  b.vy += (imp / b.spec.mass) * ny;
+                  sound.playBounce(a.type, Math.min(1, Math.abs(vn) / 600));
+                }
+              }
+            }
+          }
+
+          // 更新保龄球瓶物理
+          if (state.mode === 'pins') {
+            for (let p of pins) {
+              p.vy += state.gravity * PIXELS_PER_METER * h;
+              p.x += p.vx * h;
+              p.y += p.vy * h;
+              p.angle += p.omega * h;
+              if (p.y + p.h / 2 > floorY) {
+                p.y = floorY - p.h / 2;
+                p.vy *= -0.35;
+                p.vx *= 0.88;
+                p.omega *= 0.85;
+              }
+              if (p.x < 10 || p.x > W - 10) {
+                p.vx *= -0.5;
+                p.x = Math.max(10, Math.min(W - 10, p.x));
+              }
+            }
+          }
+        }
+
+        // 更新 Verlet 球网
+        if (state.mode === 'hoop' && netNodes.length > 0) {
+          for (let n of netNodes) {
+            if (n.pinned) continue;
+            const vx = (n.x - n.oldX) * 0.94;
+            const vy = (n.y - n.oldY) * 0.94;
+            n.oldX = n.x;
+            n.oldY = n.y;
+            n.x += vx + state.wind * 0.04;
+            n.y += vy + 0.35;
+          }
+          for (let iter = 0; iter < 3; iter++) {
+            for (let c of netConstraints) {
+              const dx = c.b.x - c.a.x;
+              const dy = c.b.y - c.a.y;
+              const d = Math.hypot(dx, dy) || 0.001;
+              const diff = (c.len - d) / d;
+              if (!c.a.pinned) {
+                c.a.x -= dx * diff * 0.5;
+                c.a.y -= dy * diff * 0.5;
+              }
+              if (!c.b.pinned) {
+                c.b.x += dx * diff * 0.5;
+                c.b.y += dy * diff * 0.5;
+              }
+            }
+          }
+        }
+
+        // 记录轨迹残影
+        for (let b of balls) {
+          if (state.showTrail && !b.held && Math.hypot(b.vx, b.vy) > 45) {
+            b.trail.push({ x: b.x, y: b.y, r: b.spec.radius });
+            if (b.trail.length > 26) b.trail.shift();
+          } else if (b.trail.length > 0) {
+            b.trail.shift();
+          }
+        }
+
+        // 更新粒子
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.vy += 420 * dt;
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.life -= p.decay * dt;
+          if (p.life <= 0) particles.splice(i, 1);
+        }
+
+        // 更新风力粒子
+        for (let wp of windParticles) {
+          wp.x += state.wind * 32 * wp.speedMult * dt;
+          if (wp.x > W + 40) wp.x = -40;
+          if (wp.x < -40) wp.x = W + 40;
+        }
+
+        state.shake *= 0.88;
+      }
+
+      // ============================================================
+      // 7. 渲染引擎 (球体纹理、阴影、轨迹预测、球框与球网)
+      // ============================================================
+      function drawBackground() {
+        const isDay = state.theme === 'day';
+
+        // 背景渐变：白天高对比度浅灰白，夜晚深邃暗色
+        const grad = ctx.createRadialGradient(W * 0.45, -120, 40, W * 0.5, H * 0.4, W * 0.9);
+        if (isDay) {
+          grad.addColorStop(0, '#ffffff');
+          grad.addColorStop(0.55, '#f3f6fb');
+          grad.addColorStop(1, '#e2e8f0');
+        } else {
+          grad.addColorStop(0, '#1e293b');
+          grad.addColorStop(0.5, '#0f172a');
+          grad.addColorStop(1, '#0b1120');
+        }
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, W, H);
+
+        // 实验室精致网格
+        ctx.strokeStyle = isDay ? 'rgba(15, 23, 42, 0.085)' : 'rgba(148, 163, 184, 0.06)';
+        ctx.lineWidth = 1;
+        const step = 55;
+        ctx.beginPath();
+        for (let x = 0; x < W; x += step) {
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x, floorY);
+        }
+        for (let y = 0; y < floorY; y += step) {
+          ctx.moveTo(0, y);
+          ctx.lineTo(W, y);
+        }
+        ctx.stroke();
+
+        // 风力飘线
+        if (Math.abs(state.wind) > 0.3) {
+          ctx.strokeStyle = isDay ? 'rgba(2, 132, 199, 0.32)' : 'rgba(56, 189, 248, 0.18)';
+          ctx.lineWidth = 1.5;
+          for (let wp of windParticles) {
+            ctx.globalAlpha = wp.alpha * Math.min(1, Math.abs(state.wind) / 6);
+            ctx.beginPath();
+            ctx.moveTo(wp.x, wp.y);
+            ctx.lineTo(wp.x + (state.wind > 0 ? wp.len : -wp.len), wp.y);
+            ctx.stroke();
+          }
+          ctx.globalAlpha = 1;
+        }
+
+        // 地板与分割线
+        const fGrad = ctx.createLinearGradient(0, floorY, 0, H);
+        if (isDay) {
+          fGrad.addColorStop(0, '#cbd5e1');
+          fGrad.addColorStop(1, '#e2e8f0');
+        } else {
+          fGrad.addColorStop(0, '#1e293b');
+          fGrad.addColorStop(1, '#0b0f17');
+        }
+        ctx.fillStyle = fGrad;
+        ctx.fillRect(0, floorY, W, H - floorY);
+
+        ctx.strokeStyle = isDay ? '#0f172a' : 'rgba(56, 189, 248, 0.35)';
+        ctx.lineWidth = isDay ? 2.5 : 2;
+        ctx.beginPath();
+        ctx.moveTo(0, floorY);
+        ctx.lineTo(W, floorY);
+        ctx.stroke();
+
+        // 发射区地标圆环
+        const lp = getLaunchPos();
+        ctx.save();
+        ctx.setLineDash([6, 6]);
+        ctx.strokeStyle = isDay ? 'rgba(15, 23, 42, 0.35)' : 'rgba(148, 163, 184, 0.25)';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(lp.x, lp.y, 44, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawHoop() {
+        if (state.mode !== 'hoop' || !hoop) return;
+        const isDay = state.theme === 'day';
+        const bb = hoop.backboard;
+
+        // 支架
+        ctx.fillStyle = isDay ? '#334155' : '#475569';
+        ctx.fillRect(hoop.poleX, bb.y + 40, 12, floorY - (bb.y + 40));
+
+        // 篮板玻璃
+        ctx.fillStyle = isDay ? 'rgba(255, 255, 255, 0.78)' : 'rgba(226, 232, 240, 0.14)';
+        ctx.strokeStyle = isDay ? '#0f172a' : '#e2e8f0';
+        ctx.lineWidth = 3;
+        ctx.fillRect(bb.x, bb.y, bb.w, bb.h);
+        ctx.strokeRect(bb.x, bb.y, bb.w, bb.h);
+
+        // 球网
+        ctx.strokeStyle = isDay ? '#334155' : 'rgba(241, 245, 249, 0.78)';
+        ctx.lineWidth = isDay ? 2 : 1.8;
+        ctx.beginPath();
+        for (let c of netConstraints) {
+          ctx.moveTo(c.a.x, c.a.y);
+          ctx.lineTo(c.b.x, c.b.y);
+        }
+        ctx.stroke();
+
+        // 橙色篮筐
+        ctx.strokeStyle = isDay ? '#ea580c' : '#f97316';
+        ctx.lineWidth = 6.5;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(hoop.rimLeft.x, hoop.rimLeft.y);
+        ctx.lineTo(hoop.rimRight.x, hoop.rimRight.y);
+        ctx.stroke();
+      }
+
+      function drawPins() {
+        if (state.mode !== 'pins') return;
+        const isDay = state.theme === 'day';
+        for (let p of pins) {
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.angle);
+          ctx.fillStyle = '#ffffff';
+          ctx.strokeStyle = isDay ? '#0f172a' : '#cbd5e1';
+          ctx.lineWidth = isDay ? 2 : 1.5;
+          ctx.beginPath();
+          ctx.roundRect(-p.w / 2, -p.h / 2, p.w, p.h, 7);
+          ctx.fill();
+          ctx.stroke();
+          // 红色经典条纹
+          ctx.fillStyle = '#dc2626';
+          ctx.fillRect(-p.w / 2 + 1, -p.h / 2 + 12, p.w - 2, 5);
+          ctx.fillRect(-p.w / 2 + 1, -p.h / 2 + 21, p.w - 2, 3);
+          ctx.restore();
+        }
+      }
+
+      function drawBallTexture(b) {
+        const isDay = state.theme === 'day';
+        const { radius, color, accent } = b.spec;
+        ctx.save();
+        ctx.translate(b.x, b.y);
+        ctx.rotate(b.angle);
+
+        // 基础球体渐变
+        const g = ctx.createRadialGradient(-radius * 0.3, -radius * 0.3, radius * 0.1, 0, 0, radius);
+        g.addColorStop(0, '#ffffff66');
+        g.addColorStop(0.32, color);
+        g.addColorStop(1, isDay ? '#0f172a66' : '#020617cc');
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.arc(0, 0, radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 专属运动球纹路
+        if (b.type === 'basketball') {
+          ctx.strokeStyle = accent;
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.moveTo(-radius, 0);
+          ctx.lineTo(radius, 0);
+          ctx.moveTo(0, -radius);
+          ctx.lineTo(0, radius);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(-radius * 0.72, 0, radius * 0.7, -Math.PI * 0.38, Math.PI * 0.38);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(radius * 0.72, 0, radius * 0.7, Math.PI * 0.62, Math.PI * 1.38);
+          ctx.stroke();
+        } else if (b.type === 'tennis') {
+          ctx.strokeStyle = accent;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(-radius * 0.65, 0, radius * 0.65, -0.8, 0.8);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(radius * 0.65, 0, radius * 0.65, Math.PI - 0.8, Math.PI + 0.8);
+          ctx.stroke();
+        } else if (b.type === 'bowling') {
+          ctx.fillStyle = '#020617';
+          [[-6, -7], [5, -6], [-1, 3]].forEach(([hx, hy]) => {
+            ctx.beginPath();
+            ctx.arc(hx, hy, 2.7, 0, Math.PI * 2);
+            ctx.fill();
+          });
+          ctx.strokeStyle = accent;
+          ctx.lineWidth = 1.5;
+          ctx.globalAlpha = 0.4;
+          ctx.beginPath();
+          ctx.arc(0, 0, radius - 3, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+        } else if (b.type === 'pingpong') {
+          ctx.fillStyle = accent;
+          ctx.beginPath();
+          ctx.arc(radius * 0.35, -radius * 0.1, 2.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // 高光覆盖
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(0, 0, radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 白天模式下增加深色高对比外轮廓，阳光下更锐利
+        ctx.strokeStyle = isDay ? 'rgba(15, 23, 42, 0.72)' : 'rgba(255, 255, 255, 0.18)';
+        ctx.lineWidth = isDay ? 1.8 : 1;
+        ctx.beginPath();
+        ctx.arc(0, 0, radius, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      function drawTrajectoryPreview() {
+        if (!dragging || !dragBall) return;
+        const isDay = state.theme === 'day';
+        const dx = dragStart.x - dragCurrent.x;
+        const dy = dragStart.y - dragCurrent.y;
+        const vx0 = dx * 5.6;
+        const vy0 = dy * 5.6;
+
+        // 弹弓橡皮筋连线
+        ctx.save();
+        ctx.strokeStyle = isDay ? 'rgba(2, 132, 199, 0.9)' : 'rgba(56, 189, 248, 0.7)';
+        ctx.lineWidth = 2.8;
+        ctx.beginPath();
+        ctx.moveTo(dragBall.x, dragBall.y);
+        ctx.lineTo(dragCurrent.x, dragCurrent.y);
+        ctx.stroke();
+
+        // 预测点轨迹
+        if (state.showTrail) {
+          let px = dragBall.x;
+          let py = dragBall.y;
+          let pvx = vx0;
+          let pvy = vy0;
+          const stepDt = 0.045;
+          for (let i = 0; i < 22; i++) {
+            pvy += state.gravity * PIXELS_PER_METER * stepDt;
+            pvx += state.wind * 12 * stepDt;
+            px += pvx * stepDt;
+            py += pvy * stepDt;
+            if (py > floorY) break;
+            const alpha = (1 - i / 22) * 0.92;
+            ctx.fillStyle = isDay
+              ? `rgba(180, 83, 9, ${alpha})`
+              : `rgba(251, 191, 36, ${alpha})`;
+            ctx.beginPath();
+            ctx.arc(px, py, 4.2 * (1 - i / 36), 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        ctx.restore();
+      }
+
+      function render() {
+        const isDay = state.theme === 'day';
+        ctx.save();
+        if (state.shake > 0.2) {
+          ctx.translate((Math.random() - 0.5) * state.shake, (Math.random() - 0.5) * state.shake);
+        }
+
+        drawBackground();
+        drawHoop();
+        drawPins();
+
+        // 绘制地面动态阴影
+        for (let b of balls) {
+          const h = Math.max(0, floorY - (b.y + b.spec.radius));
+          const scale = Math.max(0.25, 1 - h / 460);
+          ctx.fillStyle = isDay
+            ? `rgba(15, 23, 42, ${0.26 * scale})`
+            : `rgba(0, 0, 0, ${0.42 * scale})`;
+          ctx.beginPath();
+          ctx.ellipse(b.x, floorY + 2, b.spec.radius * scale * 1.15, 5.5 * scale, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // 绘制轨迹残影
+        if (state.showTrail) {
+          for (let b of balls) {
+            for (let i = 0; i < b.trail.length; i++) {
+              const t = b.trail[i];
+              const a = (i / b.trail.length) * 0.35;
+              ctx.fillStyle = b.spec.color;
+              ctx.globalAlpha = a;
+              ctx.beginPath();
+              ctx.arc(t.x, t.y, t.r * (0.25 + 0.65 * (i / b.trail.length)), 0, Math.PI * 2);
+              ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+          }
+        }
+
+        // 绘制球体与速度矢量
+        for (let b of balls) {
+          drawBallTexture(b);
+          if (state.showVectors && Math.hypot(b.vx, b.vy) > 15) {
+            ctx.strokeStyle = isDay ? '#0284c7' : '#38bdf8';
+            ctx.lineWidth = 2.4;
+            ctx.beginPath();
+            ctx.moveTo(b.x, b.y);
+            ctx.lineTo(b.x + b.vx * 0.14, b.y + b.vy * 0.14);
+            ctx.stroke();
+          }
+        }
+
+        drawTrajectoryPreview();
+
+        // 绘制粒子
+        for (let p of particles) {
+          ctx.globalAlpha = Math.max(0, p.life);
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        ctx.restore();
+      }
+
+      // ============================================================
+      // 8. 鼠标 / 触控弹弓拉射交互
+      // ============================================================
+      function getPointerPos(e) {
+        const rect = canvas.getBoundingClientRect();
+        const pt = e.touches ? e.touches[0] : e;
+        return { x: pt.clientX - rect.left, y: pt.clientY - rect.top };
+      }
+
+      function onPointerDown(e) {
+        sound.init();
+        const pos = getPointerPos(e);
+        // 寻找最近的球，或将主球拉到发射区
+        let target = balls[0];
+        let bestDist = Infinity;
+        for (let b of balls) {
+          const d = Math.hypot(pos.x - b.x, pos.y - b.y);
+          if (d < bestDist) {
+            bestDist = d;
+            target = b;
+          }
+        }
+        if (target && bestDist < 120) {
+          dragBall = target;
+        } else {
+          const lp = getLaunchPos();
+          dragBall = balls[0];
+          dragBall.x = lp.x;
+          dragBall.y = lp.y;
+          dragBall.vx = 0;
+          dragBall.vy = 0;
+          dragBall.trail = [];
+        }
+        dragBall.held = true;
+        dragging = true;
+        dragStart = { x: dragBall.x, y: dragBall.y };
+        dragCurrent = { ...pos };
+      }
+
+      function onPointerMove(e) {
+        if (!dragging) return;
+        dragCurrent = getPointerPos(e);
+      }
+
+      function onPointerUp() {
+        if (!dragging || !dragBall) return;
+        const dx = dragStart.x - dragCurrent.x;
+        const dy = dragStart.y - dragCurrent.y;
+        dragBall.held = false;
+        dragBall.vx = dx * 5.6;
+        dragBall.vy = dy * 5.6;
+        dragBall.omega = state.spinSetting;
+        dragBall.inAir = true;
+        hitBackboardThisShot = false;
+        hitRimThisShot = false;
+        dragging = false;
+        dragBall = null;
+      }
+
+      canvas.addEventListener('mousedown', onPointerDown);
+      window.addEventListener('mousemove', onPointerMove);
+      window.addEventListener('mouseup', onPointerUp);
+      canvas.addEventListener('touchstart', onPointerDown, { passive: true });
+      window.addEventListener('touchmove', onPointerMove, { passive: true });
+      window.addEventListener('touchend', onPointerUp);
+
+      // 键盘 Q / E 控制旋转
+      window.addEventListener('keydown', (e) => {
+        if (e.key.toLowerCase() === 'q') {
+          state.spinSetting = Math.max(-28, state.spinSetting - 4);
+          syncSpinUI();
+        } else if (e.key.toLowerCase() === 'e') {
+          state.spinSetting = Math.min(28, state.spinSetting + 4);
+          syncSpinUI();
+        } else if (e.key.toLowerCase() === 'r') {
+          resetScene(false);
+        }
+      });
+
+      function syncSpinUI() {
+        document.getElementById('spinSlider').value = state.spinSetting;
+        document.getElementById('spinReadout').textContent = `${state.spinSetting} rad/s`;
+      }
+
+      // ============================================================
+      // 9. DOM 控件绑定
+      // ============================================================
+      const themeToggleBtn = document.getElementById('themeToggleBtn');
+      const themeIcon = document.getElementById('themeIcon');
+      const themeText = document.getElementById('themeText');
+
+      function applyTheme(theme) {
+        state.theme = theme;
+        const isDark = theme === 'night';
+        document.body.classList.toggle('dark-mode', isDark);
+        if (isDark) {
+          themeIcon.textContent = '🌙';
+          themeText.textContent = '夜晚模式';
+          themeToggleBtn.classList.remove('border-amber-500/40', 'bg-amber-500/15', 'text-amber-800');
+          themeToggleBtn.classList.add('border-sky-400/40', 'bg-sky-500/20', 'text-sky-200');
+        } else {
+          themeIcon.textContent = '☀️';
+          themeText.textContent = '白天模式';
+          themeToggleBtn.classList.remove('border-sky-400/40', 'bg-sky-500/20', 'text-sky-200');
+          themeToggleBtn.classList.add('border-amber-500/40', 'bg-amber-500/15', 'text-amber-800');
+        }
+      }
+
+      themeToggleBtn.addEventListener('click', () => {
+        applyTheme(state.theme === 'day' ? 'night' : 'day');
+      });
+
+      const labPanel = document.getElementById('labPanel');
+      document.getElementById('toggleLabBtn').addEventListener('click', () => {
+        labPanel.classList.toggle('translate-x-[115%]');
+      });
+      document.getElementById('closeLabBtn').addEventListener('click', () => {
+        labPanel.classList.add('translate-x-[115%]');
+      });
+
+      document.getElementById('slowMoBtn').addEventListener('click', (e) => {
+        state.slowMo = !state.slowMo;
+        e.currentTarget.classList.toggle('bg-amber-500/25', state.slowMo);
+        e.currentTarget.classList.toggle('text-amber-300', state.slowMo);
+      });
+
+      document.getElementById('soundBtn').addEventListener('click', (e) => {
+        sound.enabled = !sound.enabled;
+        e.currentTarget.textContent = sound.enabled ? '🔊' : '🔇';
+      });
+
+      document.getElementById('resetBtn').addEventListener('click', () => resetScene(false));
+
+      // 模式切换
+      document.querySelectorAll('.mode-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.mode = btn.dataset.mode;
+          document.querySelectorAll('.mode-btn').forEach(b => {
+            b.classList.remove('bg-sky-500/20', 'text-sky-300', 'border-sky-400/30');
+            b.classList.add('text-slate-300', 'border-transparent');
+          });
+          btn.classList.add('bg-sky-500/20', 'text-sky-300', 'border-sky-400/30');
+          btn.classList.remove('text-slate-300', 'border-transparent');
+          resetScene(true);
+        });
+      });
+
+      // 球类切换
+      document.querySelectorAll('.ball-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.ballType = btn.dataset.ball;
+          document.querySelectorAll('.ball-btn').forEach(b => {
+            b.classList.remove('border-amber-400/40', 'bg-amber-500/20', 'text-amber-200');
+            b.classList.add('border-transparent', 'text-slate-300');
+          });
+          btn.classList.add('border-amber-400/40', 'bg-amber-500/20', 'text-amber-200');
+          btn.classList.remove('border-transparent', 'text-slate-300');
+          const lp = getLaunchPos();
+          balls[0] = createBall(state.ballType, lp.x, lp.y);
+        });
+      });
+
+      // 物理参数滑块
+      document.getElementById('gravitySlider').addEventListener('input', (e) => {
+        state.gravity = parseFloat(e.target.value);
+        document.getElementById('gravityReadout').textContent = `${state.gravity.toFixed(1)} m/s²`;
+        updateScoreUI();
+      });
+      document.querySelectorAll('.grav-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.gravity = parseFloat(btn.dataset.g);
+          document.getElementById('gravitySlider').value = state.gravity;
+          document.getElementById('gravityReadout').textContent = `${state.gravity.toFixed(1)} m/s²`;
+          document.querySelectorAll('.grav-btn').forEach(b => {
+            b.className = 'grav-btn rounded-lg border border-white/10 bg-white/5 py-1.5 text-[11px] font-medium text-slate-300 hover:bg-white/10 transition';
+          });
+          btn.className = 'grav-btn rounded-lg border border-sky-400/40 bg-sky-500/20 py-1.5 text-[11px] font-medium text-sky-200 transition';
+          updateScoreUI();
+        });
+      });
+
+      document.getElementById('dragSlider').addEventListener('input', (e) => {
+        state.airDragMult = parseFloat(e.target.value);
+        document.getElementById('dragReadout').textContent = `${state.airDragMult.toFixed(2)}x`;
+      });
+      document.getElementById('windSlider').addEventListener('input', (e) => {
+        state.wind = parseFloat(e.target.value);
+        document.getElementById('windReadout').textContent = `${state.wind >= 0 ? '+' : ''}${state.wind.toFixed(1)} m/s`;
+        updateScoreUI();
+      });
+      document.getElementById('restitutionSlider').addEventListener('input', (e) => {
+        state.restitutionMult = parseFloat(e.target.value);
+        document.getElementById('restitutionReadout').textContent = `${state.restitutionMult.toFixed(2)}x`;
+      });
+      document.getElementById('frictionSlider').addEventListener('input', (e) => {
+        state.friction = parseFloat(e.target.value);
+        document.getElementById('frictionReadout').textContent = state.friction.toFixed(2);
+      });
+      document.getElementById('spinSlider').addEventListener('input', (e) => {
+        state.spinSetting = parseInt(e.target.value, 10);
+        syncSpinUI();
+      });
+      document.getElementById('spinResetBtn').addEventListener('click', () => {
+        state.spinSetting = 0;
+        syncSpinUI();
+      });
+      document.getElementById('trailToggle').addEventListener('change', (e) => {
+        state.showTrail = e.target.checked;
+      });
+      document.getElementById('vectorToggle').addEventListener('change', (e) => {
+        state.showVectors = e.target.checked;
+      });
+      document.getElementById('spawnBallBtn').addEventListener('click', () => {
+        const lp = getLaunchPos();
+        balls.push(createBall(state.ballType, lp.x + (Math.random() - 0.5) * 40, lp.y - 30));
+        updateScoreUI();
+      });
+      document.getElementById('clearBallsBtn').addEventListener('click', () => {
+        if (balls.length > 1) balls = [balls[0]];
+        updateScoreUI();
+      });
+
+      // ============================================================
+      // 10. 主循环
+      // ============================================================
+      function loop(now) {
+        const rawDt = Math.min(0.035, (now - state.lastTime) / 1000);
+        state.lastTime = now;
+        const dt = rawDt * (state.slowMo ? 0.3 : 1.0);
+
+        stepPhysics(dt);
+        render();
+        requestAnimationFrame(loop);
+      }
+
+      window.addEventListener('resize', resizeCanvas);
+      resizeCanvas();
+      initWindParticles();
+      updateScoreUI();
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
