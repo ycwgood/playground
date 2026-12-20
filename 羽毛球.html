@@ -1,0 +1,1889 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>羽毛球技术动作与对打模拟 - 正/反手高远球生物力学拆解</title>
+<style>
+  :root {
+    --bg-dark: #e8f1ee;
+    --panel-bg: rgba(255, 255, 255, 0.88);
+    --panel-border: rgba(15, 118, 110, 0.28);
+    --accent: #059669;
+    --accent-warn: #d97706;
+    --accent-red: #dc2626;
+    --accent-blue: #2563eb;
+    --text-main: #0f172a;
+    --text-sub: #334155;
+    --surface-soft: rgba(15, 23, 42, 0.06);
+    --kbd-bg: rgba(15, 23, 42, 0.08);
+    --kbd-border: rgba(15, 23, 42, 0.2);
+    --grip-bg: radial-gradient(circle at 50% 45%, #f8fafc, #dbeafe);
+  }
+
+  body.night-mode {
+    --bg-dark: #0e1714;
+    --panel-bg: rgba(15, 28, 24, 0.88);
+    --panel-border: rgba(86, 194, 152, 0.28);
+    --accent: #38d399;
+    --accent-warn: #fbbf24;
+    --accent-red: #f87171;
+    --accent-blue: #60a5fa;
+    --text-main: #eef7f4;
+    --text-sub: #9cc2b5;
+    --surface-soft: rgba(255, 255, 255, 0.06);
+    --kbd-bg: rgba(255, 255, 255, 0.12);
+    --kbd-border: rgba(255, 255, 255, 0.22);
+    --grip-bg: radial-gradient(circle at 50% 45%, #1d352e, #0f1b17);
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg-dark);
+    color: var(--text-main);
+    font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, -apple-system, sans-serif;
+  }
+
+  .app {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  #mainCanvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    cursor: crosshair;
+  }
+
+  /* 顶部栏 */
+  .top-bar {
+    position: absolute;
+    top: 12px;
+    left: 14px;
+    right: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    pointer-events: none;
+    z-index: 20;
+    flex-wrap: wrap;
+  }
+
+  .glass {
+    background: var(--panel-bg);
+    border: 1px solid var(--panel-border);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border-radius: 12px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    pointer-events: auto;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 14px;
+  }
+
+  .brand-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 10px var(--accent);
+  }
+
+  .brand h1 {
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+  }
+
+  .brand span {
+    font-size: 11px;
+    color: var(--text-sub);
+    display: block;
+  }
+
+  .mode-switch {
+    display: flex;
+    padding: 4px;
+    gap: 4px;
+  }
+
+  .btn {
+    border: 1px solid transparent;
+    background: var(--surface-soft);
+    color: var(--text-main);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 7px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.16s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .btn:hover {
+    background: rgba(5, 150, 105, 0.18);
+    border-color: rgba(5, 150, 105, 0.45);
+  }
+
+  .btn.active {
+    background: linear-gradient(135deg, #10b981, #059669);
+    color: #ffffff;
+    border-color: #6ee7b7;
+    box-shadow: 0 2px 10px rgba(16, 185, 129, 0.35);
+  }
+
+  .btn.secondary.active {
+    background: linear-gradient(135deg, #3b82f6, #2563eb);
+    color: #f0f9ff;
+    border-color: #93c5fd;
+  }
+
+  .btn.warn {
+    background: rgba(217, 119, 6, 0.16);
+    border-color: rgba(217, 119, 6, 0.42);
+    color: var(--accent-warn);
+  }
+
+  /* 底部控制栏 */
+  .bottom-bar {
+    position: absolute;
+    left: 14px;
+    right: 14px;
+    bottom: 12px;
+    padding: 10px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    z-index: 20;
+  .cue-text {
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--text-main);
+    background: var(--surface-soft);
+    padding: 8px 10px;
+    border-radius: 8px;
+    border-left: 3px solid var(--accent);
+  }
+
+  .part-list {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+
+  .part-chip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    padding: 5px 7px;
+    border-radius: 6px;
+    background: var(--surface-soft);
+    border: 1px solid var(--panel-border);
+    color: var(--text-sub);
+    transition: all 0.14s ease;
+  }
+
+  .part-chip .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .part-chip.active {
+    color: var(--text-main);
+    background: rgba(245, 158, 11, 0.22);
+    border-color: rgba(245, 158, 11, 0.75);
+    box-shadow: 0 0 10px rgba(245, 158, 11, 0.28);
+    font-weight: 700;
+  }
+
+  .key-hint {
+    font-size: 11px;
+    color: var(--text-sub);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  kbd {
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 4px;
+    padding: 1px 5px;
+    font-size: 11px;
+    color: #fff;
+    font-family: inherit;
+  }
+
+  /* 移动端精简适配 */
+  @media (max-width: 820px) {
+    .left-panel {
+      display: none;
+    }
+    .grip-widget {
+      width: 150px;
+      bottom: 122px;
+    }
+    #gripCanvas {
+    display: block;
+    width: 100%;
+    height: 156px;
+    border-radius: 8px;
+    background: var(--grip-bg);
+    border: 1px solid var(--panel-border);
+    margin-top: 6px;
+  }
+  kbd {
+    background: var(--kbd-bg);
+    border: 1px solid var(--kbd-border);
+    border-radius: 4px;
+    padding: 1px 5px;
+    font-size: 11px;
+    color: var(--text-main);
+    font-family: inherit;
+  }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- 主渲染画布 -->
+  <canvas id="mainCanvas"></canvas>
+
+  <!-- 击球时机反馈 -->
+  <div id="timingToast" class="timing-toast">PERFECT!</div>
+
+  <!-- 顶部栏 -->
+  <div class="top-bar">
+    <div class="glass brand">
+      <div class="brand-dot"></div>
+      <div>
+        <h1>羽毛球生物力学与高远球模拟</h1>
+        <span>层级骨骼 · 正/反手握拍切换 · 启动步/确认步 · 空气动力学轨迹</span>
+      </div>
+    </div>
+
+    <div class="glass mode-switch">
+      <button id="btnTheme" class="btn warn" title="切换白天/夜间照明">☀️ 白天模式</button>
+      <button id="btnModeRally" class="btn active">实战对打</button>
+      <button id="btnModeTeach" class="btn secondary">动作慢放教学</button>
+      <button id="btnSound" class="btn" title="开关合成音效">🔊 音效开</button>
+    </div>
+
+    <div class="glass score-box">
+      <div class="score-item">
+        <strong id="scoreVal">0</strong>
+        <span>连续对拉</span>
+      </div>
+      <div class="score-item">
+        <strong id="bestVal">0</strong>
+        <span>最高纪录</span>
+      </div>
+      <div class="score-item">
+        <strong id="speedVal">0 km/h</strong>
+        <span>球速</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 左侧动作与发力部位拆解面板 -->
+  <div class="glass left-panel">
+    <div class="section-title">
+      <span>当前技术阶段</span>
+      <span id="phaseBadge" class="phase-badge">准备 / 启动步</span>
+    </div>
+    <div id="cueText" class="cue-text">
+      保持低重心分腿站位，随时准备做<strong>启动步（分腿垫步）</strong>向来球方向爆发移动。
+    </div>
+
+    <div class="section-title" style="margin-top:2px;">
+      <span>视角切换（可拖拽/滚轮）</span>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px;">
+      <button class="btn cam-btn active" data-cam="follow">跟随</button>
+      <button class="btn cam-btn" data-cam="front">正面</button>
+      <button class="btn cam-btn" data-cam="rear">背面</button>
+      <button class="btn cam-btn" data-cam="left">左侧</button>
+      <button class="btn cam-btn" data-cam="right">右侧</button>
+      <button class="btn cam-btn" data-cam="top">俯瞰</button>
+    </div>
+    <div class="part-list" id="partList">
+      <div class="part-chip" data-part="legs"><span class="dot" style="background:#38bdf8"></span>下肢 / 脚步</div>
+      <div class="part-chip" data-part="waist"><span class="dot" style="background:#a78bfa"></span>腰腹 / 躯干</div>
+      <div class="part-chip" data-part="shoulder"><span class="dot" style="background:#fb7185"></span>肩膀 / 引拍</div>
+      <div class="part-chip" data-part="upperArm"><span class="dot" style="background:#fb923c"></span>大臂 / 内外旋</div>
+      <div class="part-chip" data-part="forearm"><span class="dot" style="background:#facc15"></span>小臂 / 闪动</div>
+      <div class="part-chip" data-part="wrist"><span class="dot" style="background:#4ade80"></span>手腕 / 手指</div>
+    </div>
+
+    <div class="section-title" style="margin-top:2px;">
+      <span>视角切换</span>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:4px;">
+      <button class="btn cam-btn active" data-cam="side">侧视</button>
+      <button class="btn cam-btn" data-cam="rear">后视</button>
+      <button class="btn cam-btn" data-cam="front">正视</button>
+      <button class="btn cam-btn" data-cam="follow">跟随</button>
+    </div>
+  </div>
+
+  <!-- 右下角 握拍与发力特写小窗 -->
+  <div class="glass grip-widget">
+    <div class="section-title">
+      <span>手部握拍与前臂特写</span>
+      <span id="gripTag" style="color:#fde68a;font-weight:700;">正手握拍</span>
+    </div>
+    <canvas id="gripCanvas"></canvas>
+    <div class="grip-info">
+      <span id="gripDesc">虎口对准拍框窄面</span>
+      <strong id="pronationText">前臂旋前 0°</strong>
+    </div>
+  </div>
+
+  <!-- 底部控制栏 -->
+  <div class="glass bottom-bar">
+    <!-- 教学模式控制 -->
+    <div id="teachControls" class="control-group" style="display:none;width:100%;justify-content:space-between;">
+      <div class="control-group">
+        <button id="btnPlayPause" class="btn active">⏸ 暂停</button>
+        <button id="btnTeachFH" class="btn active">正手高远球</button>
+        <button id="btnTeachBH" class="btn">反手高远球</button>
+      </div>
+
+      <div class="timeline">
+        <input type="range" id="phaseSlider" min="0" max="1" step="0.002" value="0">
+        <div class="stage-labels" id="stageLabels">
+          <span>启动步</span>
+          <span>移动</span>
+          <span>确认步</span>
+          <span>引拍</span>
+          <span>发力</span>
+          <span>击球</span>
+          <span>随挥</span>
+        </div>
+      </div>
+
+      <div class="slider-wrap">
+        <span>速度</span>
+        <input type="range" id="speedSlider" min="0.1" max="1.0" step="0.05" value="0.35" style="width:90px;">
+        <strong id="speedRateLabel" style="color:#38d399;width:36px;">0.35x</strong>
+      </div>
+    </div>
+
+    <!-- 实战对打模式控制 -->
+    <div id="rallyControls" class="control-group" style="width:100%;justify-content:space-between;">
+      <div class="control-group">
+        <button id="btnAutoMove" class="btn active">自动辅助跑位：开</button>
+        <button id="btnHitFH" class="btn">正手高远 (J/空格)</button>
+        <button id="btnHitBH" class="btn secondary">反手高远 (K)</button>
+        <button id="btnServe" class="btn warn">重新发球</button>
+      </div>
+      <div class="key-hint">
+        <span><kbd>WASD</kbd>/<kbd>↑↓←→</kbd> 移动</span>
+        <span><kbd>J</kbd>/<kbd>空格</kbd> 正手高远</span>
+        <span><kbd>K</kbd> 反手高远</span>
+        <span><kbd>1-4</kbd> 切换视角</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // ==========================
+  // 1. 工具与 Web Audio 音效合成
+  // ==========================
+  const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const smoothstep = (a, b, x) => {
+    const t = clamp((x - a) / (b - a), 0, 1);
+    return t * t * (3 - 2 * t);
+  };
+
+  class SoundFX {
+    constructor() {
+      this.ctx = null;
+      this.enabled = true;
+    }
+    ensure() {
+      if (!this.enabled) return null;
+      if (!this.ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) this.ctx = new AC();
+      }
+      if (this.ctx && this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+      return this.ctx;
+    }
+    // 羽毛球击球声（正手清脆砰声，反手略高脆响）
+    playHit(type = 'fh', power = 1) {
+      const ctx = this.ensure();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+
+      // 噪声爆发模拟线床回弹
+      const bufSize = Math.floor(ctx.sampleRate * 0.08);
+      const buf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < bufSize; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufSize * 0.16));
+      }
+      const noise = ctx.createBufferSource();
+      noise.buffer = buf;
+
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(type === 'fh' ? 1450 : 1850, now);
+      bp.Q.setValueAtTime(1.9, now);
+
+      const gNoise = ctx.createGain();
+      gNoise.gain.setValueAtTime(0.55 * power, now);
+      gNoise.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+
+      noise.connect(bp).connect(gNoise).connect(ctx.destination);
+      noise.start(now);
+
+      // 基频冲击
+      const osc = ctx.createOscillator();
+      osc.type = 'triangle';
+      const baseF = type === 'fh' ? 320 : 410;
+      osc.frequency.setValueAtTime(baseF, now);
+      osc.frequency.exponentialRampToValueAtTime(95, now + 0.065);
+
+      const gOsc = ctx.createGain();
+      gOsc.gain.setValueAtTime(0.45 * power, now);
+      gOsc.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+
+      osc.connect(gOsc).connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.08);
+    }
+    // 启动步/垫步摩擦声
+    playStep() {
+      const ctx = this.ensure();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const bufSize = Math.floor(ctx.sampleRate * 0.05);
+      const buf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < bufSize; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufSize * 0.35));
+      }
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.setValueAtTime(2200, now);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.08, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+      src.connect(hp).connect(g).connect(ctx.destination);
+      src.start(now);
+    }
+    // 得分/Perfect提示音
+    playScore() {
+      const ctx = this.ensure();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      [660, 880].forEach((f, idx) => {
+        const osc = ctx.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(f, now + idx * 0.07);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.12, now + idx * 0.07);
+        g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.07 + 0.16);
+        osc.connect(g).connect(ctx.destination);
+        osc.start(now + idx * 0.07);
+        osc.stop(now + idx * 0.07 + 0.17);
+      });
+    }
+  }
+  const sfx = new SoundFX();
+
+  // ==========================
+  // 2. 羽毛球场 3D 坐标系与投影系统
+  // ==========================
+  // 坐标定义（单位：米）：
+  // X: 左右宽度 [-3.05, +3.05]（双打边线 ±3.05，单打边线 ±2.59）
+  // Z: 前后长度 [-6.7, +6.7]（球网在 Z=0，玩家在 Z>0 半场，对手在 Z<0 半场）
+  // Y: 高度 [0, ∞]（地面 Y=0，球网中心高 1.524m）
+  const COURT = {
+    halfW: 3.05,
+    singlesHalfW: 2.59,
+    halfL: 6.7,
+    netH: 1.524,
+    serviceShort: 1.98,
+    serviceLongDoubles: 5.94
+  };
+
+  class Camera3D {
+    constructor() {
+      this.mode = 'follow'; // follow | front | rear | left | right | top
+      this.pos = { x: 4.8, y: 2.6, z: 7.4 };
+      this.target = { x: 0, y: 1.4, z: 2.6 };
+      this.fov = 50;
+      this.yawOffset = 0.42;
+      this.pitchOffset = 0.28;
+      this.distance = 6.2;
+      this.dragging = false;
+      this.lastX = 0;
+      this.lastY = 0;
+    }
+    setPreset(mode) {
+      this.mode = mode;
+      if (mode === 'front') { this.yawOffset = Math.PI; this.pitchOffset = 0.16; this.distance = 5.4; }
+      else if (mode === 'rear') { this.yawOffset = 0; this.pitchOffset = 0.22; this.distance = 5.4; }
+      else if (mode === 'left') { this.yawOffset = -Math.PI * 0.5; this.pitchOffset = 0.18; this.distance = 5.6; }
+      else if (mode === 'right') { this.yawOffset = Math.PI * 0.5; this.pitchOffset = 0.18; this.distance = 5.6; }
+      else if (mode === 'top') { this.yawOffset = 0.01; this.pitchOffset = 1.25; this.distance = 9.5; }
+      else { this.yawOffset = 0.48; this.pitchOffset = 0.28; this.distance = 6.6; }
+    }
+    update(dt, playerPos, shuttlePos, isTeach) {
+      const target = isTeach
+        ? { x: playerPos.x, y: 1.48, z: playerPos.z }
+        : { x: playerPos.x * 0.4, y: 1.45, z: clamp(playerPos.z * 0.65, 0.5, 4.2) };
+
+      const horiz = Math.cos(this.pitchOffset) * this.distance;
+      const desiredPos = {
+        x: target.x + Math.sin(this.yawOffset) * horiz,
+        y: Math.max(0.9, target.y + Math.sin(this.pitchOffset) * this.distance),
+        z: target.z + Math.cos(this.yawOffset) * horiz
+      };
+      if (this.mode === 'follow' && !this.dragging && !isTeach) {
+        desiredPos.x = lerp(desiredPos.x, shuttlePos.x * 0.35 + 3.4, 0.25);
+      }
+
+      const k = 1 - Math.exp(-dt * 8.0);
+      this.pos.x = lerp(this.pos.x, desiredPos.x, k);
+      this.pos.y = lerp(this.pos.y, desiredPos.y, k);
+      this.pos.z = lerp(this.pos.z, desiredPos.z, k);
+      this.target.x = lerp(this.target.x, target.x, k);
+      this.target.y = lerp(this.target.y, target.y, k);
+      this.target.z = lerp(this.target.z, target.z, k);
+    }
+    update(dt, playerPos, shuttlePos, isTeach) {
+      let desiredPos, desiredTarget;
+      if (this.mode === 'side') {
+        desiredPos = isTeach
+          ? { x: 6.2, y: 2.0, z: playerPos.z + 0.2 }
+          : { x: 10.6, y: 3.1, z: 1.8 };
+        desiredTarget = isTeach
+          ? { x: playerPos.x, y: 1.45, z: playerPos.z }
+          : { x: 0, y: 1.5, z: 1.2 };
+      } else if (this.mode === 'rear') {
+        desiredPos = isTeach
+          ? { x: playerPos.x * 0.5, y: 2.3, z: playerPos.z + 4.8 }
+          : { x: 0, y: 3.9, z: 11.2 };
+        desiredTarget = isTeach
+          ? { x: playerPos.x, y: 1.4, z: playerPos.z - 0.5 }
+          : { x: 0, y: 1.2, z: -0.5 };
+      } else if (this.mode === 'front') {
+        desiredPos = { x: playerPos.x + 0.3, y: 2.05, z: playerPos.z - 4.8 };
+        desiredTarget = { x: playerPos.x, y: 1.45, z: playerPos.z };
+      } else {
+        // follow
+        desiredPos = {
+          x: playerPos.x + 4.2,
+          y: 2.4,
+          z: playerPos.z + 3.8
+        };
+        desiredTarget = {
+          x: lerp(playerPos.x, shuttlePos.x, 0.25),
+          y: clamp(lerp(1.4, shuttlePos.y, 0.2), 1.2, 2.8),
+          z: lerp(playerPos.z, shuttlePos.z, 0.2)
+        };
+      }
+      const k = 1 - Math.exp(-dt * 6.5);
+      this.pos.x = lerp(this.pos.x, desiredPos.x, k);
+      this.pos.y = lerp(this.pos.y, desiredPos.y, k);
+      this.pos.z = lerp(this.pos.z, desiredPos.z, k);
+      this.target.x = lerp(this.target.x, desiredTarget.x, k);
+      this.target.y = lerp(this.target.y, desiredTarget.y, k);
+      this.target.z = lerp(this.target.z, desiredTarget.z, k);
+    }
+    project(p, w, h) {
+      // 构建相机正交基
+      const fx = this.target.x - this.pos.x;
+      const fy = this.target.y - this.pos.y;
+      const fz = this.target.z - this.pos.z;
+      const fl = Math.hypot(fx, fy, fz) || 1;
+      const f = { x: fx / fl, y: fy / fl, z: fz / fl };
+
+      // right = normalize(f x up)
+      let rx = -f.z;
+      let ry = 0;
+      let rz = f.x;
+      const rl = Math.hypot(rx, rz) || 1;
+      rx /= rl; rz /= rl;
+
+      // up = right x f
+      const ux = ry * f.z - rz * f.y;
+      const uy = rz * f.x - rx * f.z;
+      const uz = rx * f.y - ry * f.x;
+
+      const dx = p.x - this.pos.x;
+      const dy = p.y - this.pos.y;
+      const dz = p.z - this.pos.z;
+
+      const cz = dx * f.x + dy * f.y + dz * f.z;
+      if (cz <= 0.15) return null;
+      const cx = dx * rx + dy * ry + dz * rz;
+      const cy = dx * ux + dy * uy + dz * uz;
+
+      const scale = (h * 0.5) / Math.tan((this.fov * Math.PI) / 360);
+      return {
+        x: w * 0.5 + (cx / cz) * scale,
+        y: h * 0.5 - (cy / cz) * scale,
+        s: scale / cz,
+        depth: cz
+      };
+    }
+  }
+
+  // ==========================
+  // 3. 动作阶段与生物力学关键帧定义
+  // ==========================
+  const PHASES = [
+    { id: 'split', name: '启动步', t0: 0.00, t1: 0.14, parts: ['legs'] },
+    { id: 'move', name: '移动步伐', t0: 0.14, t1: 0.30, parts: ['legs', 'waist'] },
+    { id: 'adjust', name: '确认步', t0: 0.30, t1: 0.42, parts: ['legs'] },
+    { id: 'prep', name: '引拍架拍', t0: 0.42, t1: 0.58, parts: ['waist', 'shoulder', 'upperArm'] },
+    { id: 'drive', name: '鞭打发力', t0: 0.58, t1: 0.71, parts: ['legs', 'waist', 'upperArm', 'forearm'] },
+    { id: 'contact', name: '高点击球', t0: 0.71, t1: 0.80, parts: ['forearm', 'wrist'] },
+    { id: 'follow', name: '随挥收拍', t0: 0.80, t1: 1.00, parts: ['waist', 'shoulder', 'legs'] }
+  ];
+
+  const CUES = {
+    fh: {
+      split: '启动步（分腿垫步）：双脚小幅跳开落地，屈膝降重心，持拍手轻放体前，随时向后场启动。',
+      move: '交叉步/并步移动：侧身蹬地向后场移动，保持眼睛盯住来球，重心平稳后移。',
+      adjust: '确认步（碎步调整）：到达击球点前做2-3次小碎步微调站位，确保球在右肩前上方。',
+      prep: '侧身架拍引拍：左肩对网，腰腹蓄力扭转，大臂抬起与肩平，小臂自然倒拍垂于背侧。',
+      drive: '蹬地转髋鞭打：后脚蹬地→转髋转腰→顶肘→大臂内旋带动小臂快速向上挥鞭。',
+      contact: '高点击球 & 屈指发力：在最高点正面击球，手腕闪动配合后三指瞬间抓紧拍柄！',
+      follow: '随挥收拍回动：击球后自然随挥至身体左前下方，右脚跨前落地制动并迅速回动中心。'
+    },
+    bh: {
+      split: '启动步（分腿垫步）：双脚弹开降低重心，判断来球向反手后场后迅速启动转身。',
+      move: '转身交叉步：背对球网向反手区大步移动，同时左手辅助快速切换为反手握拍。',
+      adjust: '确认步（碎步调整）：右脚先小步调整重心，最后右脚大跨步踩稳，确保肘部靠近来球。',
+      prep: '抬肘架拍（背网）：大拇指顶住拍柄宽面，右肘高抬对准来球，前臂完全内旋蓄力。',
+      drive: '蹬地转体外旋：右脚蹬地带动肩背，大臂带动小臂极速外旋（旋后）闪动挥拍。',
+      contact: '拇指顶推击球：高点果断击球，拇指爆发顶推拍柄配合手腕抖动制造鞭打速度！',
+      follow: '制动收拍回动：击球后手腕迅速制动不越过左肩，立刻转身回动至场地中心。'
+    }
+  };
+
+  function getPhaseAt(t) {
+    for (const p of PHASES) {
+      if (t >= p.t0 && t <= p.t1) return p;
+    }
+    return PHASES[PHASES.length - 1];
+  }
+
+  // ==========================
+  // 4. 层级人体骨骼模型（正/反手高远球完整动作计算）
+  // ==========================
+  class PlayerRig {
+    constructor(isOpponent = false) {
+      this.isOpponent = isOpponent;
+      this.pos = { x: isOpponent ? 0 : 0.2, y: 0, z: isOpponent ? -4.2 : 3.6 };
+      this.vel = { x: 0, z: 0 };
+      this.swingType = 'fh'; // fh | bh
+      this.swingT = 0;       // 0..1 完整动作周期
+      this.isSwinging = false;
+      this.lastStepPhase = -1;
+      // 存储关节点用于渲染与特写同步
+      this.joints = {};
+      this.gripState = { type: 'fh', pronation: 0, fingerClench: 0 };
+    }
+
+    computePose(t, type) {
+      const isFH = type === 'fh';
+      // 动作节奏曲线
+      const splitJump = Math.sin(smoothstep(0.0, 0.14, t) * Math.PI) * 0.14;
+      const moveProgress = smoothstep(0.12, 0.32, t);
+      const adjustOsc = t >= 0.30 && t <= 0.44 ? Math.sin((t - 0.30) / 0.14 * Math.PI * 3) * 0.08 : 0;
+
+      // 躯干高度（屈膝与击球腾空）
+      const prepDip = smoothstep(0.38, 0.56, t) * (1 - smoothstep(0.58, 0.74, t)) * 0.16;
+      const hitLift = Math.sin(smoothstep(0.58, 0.84, t) * Math.PI) * (isFH ? 0.26 : 0.12);
+      const hipY = 0.88 + splitJump + hitLift - prepDip - Math.abs(adjustOsc) * 0.15;
+
+      // 身体朝向 yaw（0 为面朝球网 -Z；正手侧身约 -1.2rad；反手背网约 -2.75rad）
+      let yaw = 0;
+      if (isFH) {
+        yaw = lerp(0, -1.28, smoothstep(0.14, 0.52, t));
+        yaw = lerp(yaw, 0.38, smoothstep(0.58, 0.80, t));
+        yaw = lerp(yaw, 0, smoothstep(0.84, 1.0, t));
+      } else {
+        yaw = lerp(0, -2.65, smoothstep(0.14, 0.52, t));
+        yaw = lerp(yaw, -1.85, smoothstep(0.60, 0.82, t));
+        yaw = lerp(yaw, 0, smoothstep(0.85, 1.0, t));
+      }
+      if (this.isOpponent) yaw += Math.PI;
+
+      // 躯干前倾/后仰 pitch
+      let leanX = 0.08;
+      if (isFH) {
+        leanX = lerp(0.12, -0.24, smoothstep(0.42, 0.60, t));
+        leanX = lerp(leanX, 0.18, smoothstep(0.62, 0.84, t));
+      } else {
+        leanX = lerp(0.12, 0.20, smoothstep(0.42, 0.62, t));
+        leanX = lerp(leanX, -0.05, smoothstep(0.66, 0.88, t));
+      }
+
+      // 局部坐标转世界坐标工具
+      const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
+      const toWorld = (lx, ly, lz, base) => ({
+        x: base.x + lx * cosY + lz * sinY,
+        y: base.y + ly,
+        z: base.z - lx * sinY + lz * cosY
+      });
+
+      const pelvis = { x: this.pos.x, y: hipY, z: this.pos.z };
+      const spineLen = 0.54;
+      const shoulderCenter = toWorld(0, spineLen * Math.cos(leanX), spineLen * Math.sin(leanX), pelvis);
+      const neck = { x: shoulderCenter.x, y: shoulderCenter.y + 0.10, z: shoulderCenter.z };
+      const head = { x: neck.x, y: neck.y + 0.16, z: neck.z };
+
+      // 左右髋与肩
+      const hipW = 0.16;
+      const shW = 0.22;
+      const lHip = toWorld(-hipW, -0.02, 0, pelvis);
+      const rHip = toWorld(hipW, -0.02, 0, pelvis);
+      const lShoulder = toWorld(-shW, 0, 0, shoulderCenter);
+      const rShoulder = toWorld(shW, 0, 0, shoulderCenter);
+
+      // 脚步位置（含启动步分腿、移动交叉步、确认步碎步、蹬跨步）
+      const baseStanceX = 0.22 + smoothstep(0.0, 0.12, t) * 0.12;
+      let lFootLocal = { x: -baseStanceX, y: 0, z: 0.08 };
+      let rFootLocal = { x: baseStanceX, y: 0, z: -0.08 };
+
+      if (t >= 0.14 && t <= 0.34) {
+        const stride = Math.sin(moveProgress * Math.PI * 2) * 0.32;
+        lFootLocal.z += stride;
+        rFootLocal.z -= stride;
+        lFootLocal.y = Math.max(0, Math.sin(moveProgress * Math.PI * 2) * 0.12);
+        rFootLocal.y = Math.max(0, -Math.sin(moveProgress * Math.PI * 2) * 0.12);
+      } else if (t > 0.30 && t <= 0.44) {
+        // 确认步（碎步微调）
+        lFootLocal.y = Math.max(0, adjustOsc * 0.9);
+        rFootLocal.y = Math.max(0, -adjustOsc * 0.9);
+        lFootLocal.x -= adjustOsc * 0.5;
+        rFootLocal.x += adjustOsc * 0.5;
+      } else if (t > 0.44 && t < 0.86) {
+        // 击球支撑弓步/蹬跨
+        rFootLocal = { x: 0.28, y: hitLift * 0.55, z: -0.26 };
+        lFootLocal = { x: -0.26, y: hitLift * 0.35, z: 0.28 };
+      }
+
+      const lFoot = toWorld(lFootLocal.x, lFootLocal.y - pelvis.y, lFootLocal.z, pelvis);
+      const rFoot = toWorld(rFootLocal.x, rFootLocal.y - pelvis.y, rFootLocal.z, pelvis);
+      lFoot.y = Math.max(0.02, lFootLocal.y);
+      rFoot.y = Math.max(0.02, rFootLocal.y);
+
+      // 简易膝盖 IK（向前微微屈膝）
+      const solveKnee = (hip, foot, bendDir) => {
+        const mx = (hip.x + foot.x) * 0.5;
+        const my = (hip.y + foot.y) * 0.5;
+        const mz = (hip.z + foot.z) * 0.5;
+        const bend = clamp((0.88 - (hip.y - foot.y)) * 0.6, 0.06, 0.24);
+        return {
+          x: mx + bendDir.x * bend,
+          y: my + 0.06,
+          z: mz + bendDir.z * bend
+        };
+      };
+      const forwardDir = { x: sinY, z: -cosY };
+      const lKnee = solveKnee(lHip, lFoot, forwardDir);
+      const rKnee = solveKnee(rHip, rFoot, forwardDir);
+
+      // 持拍手（右手）FK 关节链：肩膀 -> 大臂 -> 肘 -> 小臂 -> 手腕 -> 球拍
+      let rElbowLocal, rWristLocal, racketDirLocal, pronationDeg, fingerClench;
+
+      if (isFH) {
+        // 正手高远球完整手臂轨迹
+        const pPrep = smoothstep(0.32, 0.56, t);
+        const pDrive = smoothstep(0.56, 0.72, t);
+        const pFollow = smoothstep(0.76, 0.96, t);
+
+        // 肘部位置（相对右肩）
+        let ex = lerp(0.12, 0.34, pPrep);
+        let ey = lerp(-0.18, 0.14, pPrep);
+        let ez = lerp(0.18, -0.10, pPrep);
+
+        ex = lerp(ex, 0.16, pDrive);
+        ey = lerp(ey, 0.34, pDrive);
+        ez = lerp(ez, 0.14, pDrive);
+
+        ex = lerp(ex, -0.18, pFollow);
+        ey = lerp(ey, -0.12, pFollow);
+        ez = lerp(ez, 0.28, pFollow);
+        rElbowLocal = { x: ex, y: ey, z: ez };
+
+        // 手腕位置（相对右肩）
+        let wx = lerp(0.20, 0.38, pPrep);
+        let wy = lerp(-0.08, 0.02, pPrep);
+        let wz = lerp(0.42, -0.34, pPrep);
+
+        wx = lerp(wx, 0.12, pDrive);
+        wy = lerp(wy, 0.64, pDrive);
+        wz = lerp(wz, 0.18, pDrive);
+
+        wx = lerp(wx, -0.38, pFollow);
+        wy = lerp(wy, -0.30, pFollow);
+        wz = lerp(wz, 0.42, pFollow);
+        rWristLocal = { x: wx, y: wy, z: wz };
+
+        // 球拍方向（引拍倒拍垂背 -> 高点竖直 -> 随挥下指）
+        let rx = lerp(0.1, -0.25, pPrep);
+        let ry = lerp(0.85, -0.82, pPrep);
+        let rz = lerp(0.45, -0.52, pPrep);
+
+        rx = lerp(rx, 0.05, pDrive);
+        ry = lerp(ry, 0.98, pDrive);
+        rz = lerp(rz, 0.18, pDrive);
+
+        rx = lerp(rx, -0.65, pFollow);
+        ry = lerp(ry, -0.65, pFollow);
+        rz = lerp(rz, 0.35, pFollow);
+        racketDirLocal = { x: rx, y: ry, z: rz };
+
+        // 前臂内旋角度与手指屈指抓握力度
+        pronationDeg = lerp(-40, 82, smoothstep(0.56, 0.74, t)) * (1 - pFollow * 0.4);
+        fingerClench = Math.sin(smoothstep(0.60, 0.80, t) * Math.PI);
+      } else {
+        // 反手高远球完整手臂轨迹
+        const pPrep = smoothstep(0.32, 0.56, t);
+        const pDrive = smoothstep(0.56, 0.73, t);
+        const pFollow = smoothstep(0.78, 0.96, t);
+
+        let ex = lerp(0.12, -0.26, pPrep);
+        let ey = lerp(-0.18, 0.24, pPrep);
+        let ez = lerp(0.18, 0.18, pPrep);
+
+        ex = lerp(ex, 0.22, pDrive);
+        ey = lerp(ey, 0.36, pDrive);
+        ez = lerp(ez, 0.10, pDrive);
+
+        ex = lerp(ex, 0.26, pFollow);
+        ey = lerp(ey, 0.04, pFollow);
+        ez = lerp(ez, 0.26, pFollow);
+        rElbowLocal = { x: ex, y: ey, z: ez };
+
+        let wx = lerp(0.20, -0.44, pPrep);
+        let wy = lerp(-0.08, 0.08, pPrep);
+        let wz = lerp(0.42, 0.32, pPrep);
+
+        wx = lerp(wx, 0.28, pDrive);
+        wy = lerp(wy, 0.66, pDrive);
+        wz = lerp(wz, -0.02, pDrive);
+
+        wx = lerp(wx, 0.44, pFollow);
+        wy = lerp(wy, 0.16, pFollow);
+        wz = lerp(wz, 0.18, pFollow);
+        rWristLocal = { x: wx, y: wy, z: wz };
+
+        let rx = lerp(0.1, -0.6, pPrep);
+        let ry = lerp(0.85, -0.5, pPrep);
+        let rz = lerp(0.45, 0.6, pPrep);
+
+        rx = lerp(rx, 0.25, pDrive);
+        ry = lerp(ry, 0.96, pDrive);
+        rz = lerp(rz, -0.1, pDrive);
+
+        rx = lerp(rx, 0.7, pFollow);
+        ry = lerp(ry, 0.3, pFollow);
+        rz = lerp(rz, 0.2, pFollow);
+        racketDirLocal = { x: rx, y: ry, z: rz };
+
+        // 反手：前臂从内旋迅速外旋（旋后）
+        pronationDeg = lerp(65, -78, smoothstep(0.55, 0.75, t)) * (1 - pFollow * 0.3);
+        fingerClench = Math.sin(smoothstep(0.60, 0.80, t) * Math.PI);
+      }
+
+      const rElbow = toWorld(rElbowLocal.x, rElbowLocal.y, rElbowLocal.z, rShoulder);
+      const rWrist = toWorld(rWristLocal.x, rWristLocal.y, rWristLocal.z, rShoulder);
+
+      const rl = Math.hypot(racketDirLocal.x, racketDirLocal.y, racketDirLocal.z) || 1;
+      const rDirW = {
+        x: (racketDirLocal.x * cosY + racketDirLocal.z * sinY) / rl,
+        y: racketDirLocal.y / rl,
+        z: (-racketDirLocal.x * sinY + racketDirLocal.z * cosY) / rl
+      };
+      const racketHead = {
+        x: rWrist.x + rDirW.x * 0.66,
+        y: rWrist.y + rDirW.y * 0.66,
+        z: rWrist.z + rDirW.z * 0.66
+      };
+
+      // 非持拍手（左手）辅助平衡与引拍指向
+      const lElbow = toWorld(-0.24, lerp(-0.14, 0.16, smoothstep(0.32, 0.56, t)), 0.18, lShoulder);
+      const lWrist = toWorld(-0.32, lerp(-0.02, 0.34, smoothstep(0.32, 0.56, t)) * (1 - smoothstep(0.60, 0.82, t)), 0.34, lShoulder);
+
+      this.joints = {
+        pelvis, shoulderCenter, neck, head,
+        lHip, rHip, lKnee, rKnee, lFoot, rFoot,
+        lShoulder, rShoulder, lElbow, lWrist,
+        rElbow, rWrist, racketHead, rDirW,
+        yaw, chestFront: toWorld(0, 0.28, -0.22, pelvis), backPlate: toWorld(0, 0.28, 0.22, pelvis)
+      };
+      this.gripState = {
+        type,
+        pronation: pronationDeg,
+        fingerClench
+      };
+    }
+  }
+
+  // ==========================
+  // 5. 羽毛球空气动力学物理引擎
+  // ==========================
+  class Shuttlecock {
+    constructor() {
+      this.pos = { x: 0, y: 2.0, z: -2.0 };
+      this.vel = { x: 0, y: 0, z: 0 };
+      this.trail = [];
+      this.active = false;
+      this.lastHitBy = 'opp'; // player | opp
+    }
+    launch(from, target, isHighClear = true) {
+      this.pos = { ...from };
+      this.trail = [];
+      this.active = true;
+
+      const dx = target.x - from.x;
+      const dz = target.z - from.z;
+      const dist = Math.hypot(dx, dz) || 1;
+
+      // 拟真高远球初始高速与高仰角，后段受二次方空气阻力急剧减速垂直下落
+      const speed = isHighClear ? clamp(16.5 + dist * 1.15, 22, 31) : 18;
+      const elev = isHighClear ? (dist > 6 ? 0.62 : 0.72) : 0.45;
+      const vh = speed * Math.cos(elev);
+      this.vel = {
+        x: (dx / dist) * vh,
+        y: speed * Math.sin(elev) + 3.2,
+        z: (dz / dist) * vh
+      };
+    }
+    step(dt) {
+      if (!this.active) return;
+      const speed = Math.hypot(this.vel.x, this.vel.y, this.vel.z);
+      // 羽毛球空气阻力系数较高（速度越快阻力骤增）
+      const dragK = 0.245;
+      const ax = -dragK * speed * this.vel.x;
+      const ay = -9.81 - dragK * speed * this.vel.y;
+      const az = -dragK * speed * this.vel.z;
+
+      this.vel.x += ax * dt;
+      this.vel.y += ay * dt;
+      this.vel.z += az * dt;
+
+      this.pos.x += this.vel.x * dt;
+      this.pos.y += this.vel.y * dt;
+      this.pos.z += this.vel.z * dt;
+
+      // 球网简单碰撞检测
+      if (Math.abs(this.pos.z) < 0.08 && this.pos.y < COURT.netH && Math.abs(this.pos.x) < COURT.halfW + 0.15) {
+        this.vel.z *= -0.25;
+        this.vel.y *= 0.4;
+        this.pos.z = this.pos.z >= 0 ? 0.09 : -0.09;
+      }
+
+      this.trail.push({ ...this.pos });
+      if (this.trail.length > 36) this.trail.shift();
+    }
+  }
+
+  // ==========================
+  // 6. 全局状态与 DOM 绑定
+  // ==========================
+  const mainCanvas = document.getElementById('mainCanvas');
+  const ctx = mainCanvas.getContext('2d');
+  const gripCanvas = document.getElementById('gripCanvas');
+  const gCtx = gripCanvas.getContext('2d');
+
+  const cam = new Camera3D();
+  const player = new PlayerRig(false);
+  const opponent = new PlayerRig(true);
+  const shuttle = new Shuttlecock();
+
+  const state = {
+    mode: 'rally', // rally | teach
+    isNight: false, // 默认白天模式
+    teachPlaying: true,
+    teachType: 'fh',
+    teachT: 0,
+    teachSpeed: 0.35,
+    autoMove: true,
+    score: 0,
+    best: 0,
+    keys: {},
+    toastTimer: 0,
+    swingArc: []
+  };
+
+  // DOM 引用
+  const ui = {
+    btnTheme: document.getElementById('btnTheme'),
+    btnModeRally: document.getElementById('btnModeRally'),
+    btnModeTeach: document.getElementById('btnModeTeach'),
+    btnSound: document.getElementById('btnSound'),
+    scoreVal: document.getElementById('scoreVal'),
+    bestVal: document.getElementById('bestVal'),
+    speedVal: document.getElementById('speedVal'),
+    phaseBadge: document.getElementById('phaseBadge'),
+    cueText: document.getElementById('cueText'),
+    shotLabel: document.getElementById('shotLabel'),
+    partChips: [...document.querySelectorAll('.part-chip')],
+    camBtns: [...document.querySelectorAll('.cam-btn')],
+    gripTag: document.getElementById('gripTag'),
+    gripDesc: document.getElementById('gripDesc'),
+    pronationText: document.getElementById('pronationText'),
+    timingToast: document.getElementById('timingToast'),
+    teachControls: document.getElementById('teachControls'),
+    rallyControls: document.getElementById('rallyControls'),
+    btnPlayPause: document.getElementById('btnPlayPause'),
+    btnTeachFH: document.getElementById('btnTeachFH'),
+    btnTeachBH: document.getElementById('btnTeachBH'),
+    phaseSlider: document.getElementById('phaseSlider'),
+    speedSlider: document.getElementById('speedSlider'),
+    speedRateLabel: document.getElementById('speedRateLabel'),
+    stageLabels: [...document.querySelectorAll('#stageLabels span')],
+  ui.btnTheme.onclick = () => {
+    state.isNight = !state.isNight;
+    document.body.classList.toggle('night-mode', state.isNight);
+    ui.btnTheme.textContent = state.isNight ? '🌙 夜间模式' : '☀️ 白天模式';
+  };
+
+  function showToast(text, color = '#4ade80') {
+    ui.timingToast.textContent = text;
+    ui.timingToast.style.color = color;
+    ui.timingToast.classList.add('show');
+    state.toastTimer = 1.1;
+  }
+
+  function serveBall() {
+    opponent.pos = { x: 0, y: 0, z: -4.2 };
+    const side = Math.random() < 0.55 ? 1 : -1;
+    const target = {
+      x: side * (0.9 + Math.random() * 1.1),
+      y: 0,
+      z: 3.4 + Math.random() * 1.2
+    };
+    shuttle.lastHitBy = 'opp';
+    shuttle.launch({ x: opponent.pos.x, y: 2.35, z: opponent.pos.z + 0.3 }, target, true);
+    opponent.swingType = 'fh';
+    opponent.swingT = 0.65;
+    opponent.isSwinging = true;
+    sfx.playHit('fh', 0.7);
+  }
+
+  function attemptPlayerHit(type) {
+    if (state.mode !== 'rally') return;
+    player.swingType = type;
+    player.swingT = 0.42;
+    player.isSwinging = true;
+
+    if (!shuttle.active || shuttle.lastHitBy === 'player') {
+      sfx.playStep();
+      return;
+    }
+
+    const dx = shuttle.pos.x - player.pos.x;
+    const dz = shuttle.pos.z - player.pos.z;
+    const dy = shuttle.pos.y - 2.35;
+    const dist = Math.hypot(dx, dz, dy * 0.7);
+
+    if (dist < 2.45) {
+      let label = 'GOOD!';
+      let col = '#60a5fa';
+      let quality = 0.9;
+      if (dist < 0.95) {
+        label = 'PERFECT! 甜区击球';
+        col = '#4ade80';
+        quality = 1.05;
+        sfx.playScore();
+      } else if (shuttle.pos.y > 2.7) {
+        label = 'EARLY 略早';
+        col = '#fbbf24';
+        quality = 0.86;
+      } else if (shuttle.pos.y < 1.8) {
+        label = 'LATE 略晚';
+        col = '#fb923c';
+        quality = 0.8;
+      }
+
+      const target = {
+        x: (Math.random() * 2 - 1) * 1.8,
+        y: 0,
+        z: -4.8 - Math.random() * 1.2
+      };
+      shuttle.lastHitBy = 'player';
+      shuttle.launch(
+        { x: shuttle.pos.x, y: Math.max(1.85, shuttle.pos.y), z: shuttle.pos.z },
+        target,
+        true
+      );
+      sfx.playHit(type, quality);
+      showToast(label, col);
+      state.score += 1;
+      if (state.score > state.best) state.best = state.score;
+      ui.scoreVal.textContent = state.score;
+      ui.bestVal.textContent = state.best;
+    } else {
+      showToast('未够到球', '#f87171');
+    }
+  }
+
+  // 事件监听
+  ui.btnModeRally.onclick = () => {
+    state.mode = 'rally';
+    ui.btnModeRally.classList.add('active');
+    ui.btnModeTeach.classList.remove('active');
+    ui.rallyControls.style.display = 'flex';
+    ui.teachControls.style.display = 'none';
+    if (!shuttle.active) serveBall();
+  };
+
+  ui.btnModeTeach.onclick = () => {
+    state.mode = 'teach';
+    ui.btnModeTeach.classList.add('active');
+    ui.btnModeRally.classList.remove('active');
+    ui.teachControls.style.display = 'flex';
+    ui.rallyControls.style.display = 'none';
+    player.pos = { x: 0.4, y: 0, z: 3.2 };
+  };
+
+  ui.btnSound.onclick = () => {
+    sfx.enabled = !sfx.enabled;
+    ui.btnSound.textContent = sfx.enabled ? '🔊 音效开' : '🔇 音效关';
+  };
+
+  ui.camBtns.forEach(btn => {
+    btn.onclick = () => {
+      ui.camBtns.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      cam.setPreset(btn.dataset.cam);
+    };
+  });
+
+  // 鼠标拖拽旋转相机与滚轮缩放
+  mainCanvas.addEventListener('mousedown', (e) => {
+    cam.dragging = true;
+    cam.lastX = e.clientX;
+    cam.lastY = e.clientY;
+  });
+  window.addEventListener('mouseup', () => { cam.dragging = false; });
+  window.addEventListener('mousemove', (e) => {
+    if (!cam.dragging) return;
+    const dx = e.clientX - cam.lastX;
+    const dy = e.clientY - cam.lastY;
+    cam.lastX = e.clientX;
+    cam.lastY = e.clientY;
+    cam.yawOffset -= dx * 0.008;
+    cam.pitchOffset = clamp(cam.pitchOffset + dy * 0.007, 0.06, 1.38);
+  });
+  mainCanvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    cam.distance = clamp(cam.distance + e.deltaY * 0.006, 2.8, 14.5);
+  }, { passive: false });
+    state.teachPlaying = false;
+    ui.btnPlayPause.textContent = '▶ 播放';
+    ui.btnPlayPause.classList.remove('active');
+  };
+
+  ui.speedSlider.oninput = () => {
+    state.teachSpeed = parseFloat(ui.speedSlider.value);
+    ui.speedRateLabel.textContent = `${state.teachSpeed.toFixed(2)}x`;
+  };
+
+  ui.btnAutoMove.onclick = () => {
+    state.autoMove = !state.autoMove;
+    ui.btnAutoMove.textContent = `自动辅助跑位：${state.autoMove ? '开' : '关'}`;
+    ui.btnAutoMove.classList.toggle('active', state.autoMove);
+  };
+
+  ui.btnHitFH.onclick = () => attemptPlayerHit('fh');
+  ui.btnHitBH.onclick = () => attemptPlayerHit('bh');
+  ui.btnServe.onclick = () => {
+    state.score = 0;
+    ui.scoreVal.textContent = '0';
+    serveBall();
+  };
+
+  window.addEventListener('keydown', (e) => {
+    const k = e.key.toLowerCase();
+    state.keys[k] = true;
+    if (k === 'j' || k === ' ') {
+      e.preventDefault();
+      attemptPlayerHit('fh');
+    } else if (k === 'k') {
+      e.preventDefault();
+      attemptPlayerHit('bh');
+    } else if (['1', '2', '3', '4', '5', '6'].includes(k)) {
+      const modes = ['follow', 'front', 'rear', 'left', 'right', 'top'];
+      cam.setPreset(modes[Number(k) - 1]);
+      ui.camBtns.forEach(b => b.classList.toggle('active', b.dataset.cam === cam.mode));
+    }
+  });
+  window.addEventListener('keyup', (e) => {
+    state.keys[e.key.toLowerCase()] = false;
+  });
+
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    mainCanvas.width = window.innerWidth * dpr;
+    mainCanvas.height = window.innerHeight * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const gRect = gripCanvas.getBoundingClientRect();
+    gripCanvas.width = Math.max(120, gRect.width) * dpr;
+    gripCanvas.height = Math.max(90, gRect.height) * dpr;
+    gCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+
+  // ==========================
+  // 7. 场景、人体骨骼与特写绘制
+  // ==========================
+  function drawQuad(pts, fill, stroke = null, lw = 1) {
+    const proj = pts.map(p => cam.project(p, window.innerWidth, window.innerHeight));
+    if (proj.some(p => !p)) return;
+    ctx.beginPath();
+    ctx.moveTo(proj[0].x, proj[0].y);
+    for (let i = 1; i < proj.length; i++) ctx.lineTo(proj[i].x, proj[i].y);
+    ctx.closePath();
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
+  }
+
+  function drawLine3D(a, b, color, lw = 2) {
+    const pa = cam.project(a, window.innerWidth, window.innerHeight);
+    const pb = cam.project(b, window.innerWidth, window.innerHeight);
+    if (!pa || !pb) return;
+    ctx.beginPath();
+    ctx.moveTo(pa.x, pa.y);
+    ctx.lineTo(pb.x, pb.y);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = lw;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+  }
+
+  function drawCourt(w, h) {
+    const night = state.isNight;
+    // 场馆背景（默认白天自然光场 / 夜间聚光灯）
+    const bg = ctx.createLinearGradient(0, 0, 0, h);
+    if (night) {
+      bg.addColorStop(0, '#07100e');
+      bg.addColorStop(0.5, '#10241f');
+      bg.addColorStop(1, '#091411');
+    } else {
+      bg.addColorStop(0, '#dbeafe');
+      bg.addColorStop(0.45, '#eff6ff');
+      bg.addColorStop(1, '#cbd5e1');
+    }
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+
+    // 夜间顶灯光锥氛围
+    if (night) {
+      const spot = ctx.createRadialGradient(w * 0.5, h * 0.12, 30, w * 0.5, h * 0.45, w * 0.55);
+      spot.addColorStop(0, 'rgba(226, 252, 239, 0.16)');
+      spot.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = spot;
+      ctx.fillRect(0, 0, w, h);
+    }
+
+    // 木纹外围地板
+    drawQuad([
+      { x: -5.2, y: 0, z: -8.8 },
+      { x: 5.2, y: 0, z: -8.8 },
+      { x: 5.2, y: 0, z: 8.8 },
+      { x: -5.2, y: 0, z: 8.8 }
+    ], night ? '#3b2b1d' : '#c9a679', night ? '#5e432c' : '#9c784c', 2);
+
+    // 深绿专业地胶（白天更明亮清爽）
+    drawQuad([
+      { x: -COURT.halfW - 0.3, y: 0, z: -COURT.halfL - 0.3 },
+      { x: COURT.halfW + 0.3, y: 0, z: -COURT.halfL - 0.3 },
+      { x: COURT.halfW + 0.3, y: 0, z: COURT.halfL + 0.3 },
+      { x: -COURT.halfW - 0.3, y: 0, z: COURT.halfL + 0.3 }
+    ], night ? '#146b4e' : '#1f9d72');
+  function drawCapsule3D(a, b, r, fill, stroke, glow = false) {
+    const pa = cam.project(a, window.innerWidth, window.innerHeight);
+    const pb = cam.project(b, window.innerWidth, window.innerHeight);
+    if (!pa || !pb) return;
+    const rad = Math.max(3, r * ((pa.s + pb.s) * 0.5));
+    ctx.save();
+    if (glow) {
+      ctx.shadowColor = fill;
+      ctx.shadowBlur = state.isNight ? 18 : 10;
+    }
+    ctx.strokeStyle = stroke || '#0f172a';
+    ctx.lineWidth = rad * 2 + 2.4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(pa.x, pa.y);
+    ctx.lineTo(pb.x, pb.y);
+    ctx.stroke();
+
+    ctx.strokeStyle = fill;
+    ctx.lineWidth = rad * 2;
+    ctx.beginPath();
+    ctx.moveTo(pa.x, pa.y);
+    ctx.lineTo(pb.x, pb.y);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawPlayer(rig, activeParts = []) {
+    const j = rig.joints;
+    if (!j.pelvis) return;
+    const isHL = (p) => !rig.isOpponent && activeParts.includes(p);
+
+    // 地面朝向指示环（前/后/左/右强辨识）
+    const sh = cam.project({ x: rig.pos.x, y: 0.015, z: rig.pos.z }, window.innerWidth, window.innerHeight);
+    if (sh) {
+      ctx.save();
+      ctx.translate(sh.x, sh.y);
+      ctx.strokeStyle = rig.isOpponent ? '#64748b' : (rig.swingType === 'fh' ? '#10b981' : '#f43f5e');
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 0.52 * sh.s, 0.24 * sh.s, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(0,0,0,0.28)';
+      ctx.fill();
+      ctx.restore();
+    }
+
+    const night = state.isNight;
+    const leftLimbColor = night ? '#38bdf8' : '#0284c7';   // 左侧冷色/青蓝
+    const rightLimbColor = night ? '#fb923c' : '#ea580c';  // 右侧（持拍侧）暖色/橙红
+    const torsoColor = rig.isOpponent ? '#64748b' : (rig.swingType === 'fh' ? '#0f766e' : '#be123c');
+
+    // 转肩/转髋指示线（清晰展示身体旋转）
+    drawLine3D(j.lShoulder, j.rShoulder, night ? '#fde047' : '#d97706', 3.5);
+    drawLine3D(j.lHip, j.rHip, night ? '#c4b5fd' : '#7c3aed', 3);
+
+    // 下肢体积胶囊（左冷色 / 右暖色）
+    drawCapsule3D(j.lHip, j.lKnee, 0.085, leftLimbColor, '#0f172a', isHL('legs'));
+    drawCapsule3D(j.lKnee, j.lFoot, 0.072, leftLimbColor, '#0f172a', isHL('legs'));
+    drawCapsule3D(j.rHip, j.rKnee, 0.088, rightLimbColor, '#0f172a', isHL('legs'));
+    drawCapsule3D(j.rKnee, j.rFoot, 0.074, rightLimbColor, '#0f172a', isHL('legs'));
+
+    // 躯干与前后标识块
+    drawCapsule3D(j.pelvis, j.shoulderCenter, 0.155, torsoColor, '#0f172a', isHL('waist'));
+    const pFront = cam.project(j.chestFront, window.innerWidth, window.innerHeight);
+    if (pFront) {
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 11px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(rig.swingType === 'fh' ? '前·正' : '前·反', pFront.x, pFront.y);
+    }
+    const pBack = cam.project(j.backPlate, window.innerWidth, window.innerHeight);
+    if (pBack) {
+      ctx.fillStyle = '#fef08a';
+      ctx.font = 'bold 10px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(rig.isOpponent ? 'AI' : '背·08', pBack.x, pBack.y);
+    }
+
+    // 非持拍手（左臂）
+    drawCapsule3D(j.lShoulder, j.lElbow, 0.065, leftLimbColor, '#0f172a', isHL('shoulder'));
+    drawCapsule3D(j.lElbow, j.lWrist, 0.055, '#bae6fd', '#0f172a', false);
+
+    // 持拍手（右臂：大臂 -> 小臂 -> 手腕）
+    drawCapsule3D(j.rShoulder, j.rElbow, 0.078, rightLimbColor, '#0f172a', isHL('upperArm'));
+    drawCapsule3D(j.rElbow, j.rWrist, 0.065, night ? '#fde047' : '#eab308', '#0f172a', isHL('forearm'));
+
+    // 球拍（拍杆 + 拍框）
+    drawCapsule3D(j.rWrist, j.racketHead, 0.022, night ? '#f8fafc' : '#1e293b', '#0f172a', isHL('wrist'));
+    const pr = cam.project(j.racketHead, window.innerWidth, window.innerHeight);
+    if (pr) {
+      ctx.save();
+      ctx.strokeStyle = rig.swingType === 'fh' ? '#10b981' : '#f43f5e';
+      ctx.lineWidth = Math.max(2.6, 0.028 * pr.s);
+      ctx.fillStyle = rig.swingType === 'fh' ? 'rgba(16,185,129,0.22)' : 'rgba(244,63,94,0.22)';
+      ctx.beginPath();
+      ctx.ellipse(pr.x, pr.y, 0.125 * pr.s, 0.16 * pr.s, 0.25, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 头部与面朝指示
+    const ph = cam.project(j.head, window.innerWidth, window.innerHeight);
+    if (ph) {
+      ctx.fillStyle = rig.isOpponent ? '#cbd5e1' : '#fde68a';
+      ctx.beginPath();
+      ctx.arc(ph.x, ph.y, Math.max(6, 0.125 * ph.s), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+
+    // 关节点高亮球体
+    const jointList = [
+      { p: j.rShoulder, c: '#fb7185' },
+      { p: j.rElbow, c: '#fb923c' },
+      { p: j.rWrist, c: '#22c55e' },
+      { p: j.pelvis, c: '#a78bfa' }
+    ];
+    for (const item of jointList) {
+      const pp = cam.project(item.p, window.innerWidth, window.innerHeight);
+      if (!pp) continue;
+      ctx.fillStyle = item.c;
+      ctx.beginPath();
+      ctx.arc(pp.x, pp.y, Math.max(3.5, 0.042 * pp.s), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+    }
+  }
+
+  function drawSwingArc() {
+    if (state.swingArc.length < 2) return;
+    ctx.save();
+    for (let i = 1; i < state.swingArc.length; i++) {
+      const p0 = cam.project(state.swingArc[i - 1], window.innerWidth, window.innerHeight);
+      const p1 = cam.project(state.swingArc[i], window.innerWidth, window.innerHeight);
+      if (!p0 || !p1) continue;
+      const alpha = (i / state.swingArc.length) * 0.72;
+      ctx.strokeStyle = player.swingType === 'fh'
+        ? `rgba(16, 185, 129, ${alpha})`
+        : `rgba(244, 63, 94, ${alpha})`;
+      ctx.lineWidth = 3 + (i / state.swingArc.length) * 10;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(p0.x, p0.y);
+      ctx.lineTo(p1.x, p1.y);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawPlayer(rig, activeParts = []) {
+    const j = rig.joints;
+    if (!j.pelvis) return;
+    const isHL = (p) => !rig.isOpponent && activeParts.includes(p);
+
+    // 地面阴影
+    const sh = cam.project({ x: rig.pos.x, y: 0.01, z: rig.pos.z }, window.innerWidth, window.innerHeight);
+    if (sh) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(0,0,0,0.34)';
+      ctx.beginPath();
+      ctx.ellipse(sh.x, sh.y, 0.42 * sh.s, 0.18 * sh.s, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    const col = {
+      legs: isHL('legs') ? '#38bdf8' : (rig.isOpponent ? '#94a3b8' : '#0ea5e9'),
+      waist: isHL('waist') ? '#c4b5fd' : (rig.isOpponent ? '#64748b' : '#8b5cf6'),
+      shoulder: isHL('shoulder') ? '#fda4af' : '#fb7185',
+      upperArm: isHL('upperArm') ? '#fdba74' : '#f97316',
+      forearm: isHL('forearm') ? '#fde047' : '#eab308',
+      wrist: isHL('wrist') ? '#86efac' : '#22c55e'
+    };
+
+    const seg = (a, b, c, thickness, glow) => {
+      const pa = cam.project(a, window.innerWidth, window.innerHeight);
+      const pb = cam.project(b, window.innerWidth, window.innerHeight);
+      if (!pa || !pb) return;
+      ctx.save();
+      if (glow) {
+        ctx.shadowColor = c;
+        ctx.shadowBlur = 14;
+      }
+      ctx.strokeStyle = c;
+      ctx.lineWidth = Math.max(3, thickness * ((pa.s + pb.s) * 0.5));
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(pa.x, pa.y);
+      ctx.lineTo(pb.x, pb.y);
+      ctx.stroke();
+      ctx.restore();
+    };
+
+    // 下肢
+    seg(j.lHip, j.lKnee, col.legs, 0.095, isHL('legs'));
+    seg(j.lKnee, j.lFoot, col.legs, 0.08, isHL('legs'));
+    seg(j.rHip, j.rKnee, col.legs, 0.095, isHL('legs'));
+    seg(j.rKnee, j.rFoot, col.legs, 0.08, isHL('legs'));
+
+    // 躯干与骨盆/肩线
+    seg(j.lHip, j.rHip, col.waist, 0.085, isHL('waist'));
+    seg(j.pelvis, j.shoulderCenter, col.waist, 0.145, isHL('waist'));
+    seg(j.lShoulder, j.rShoulder, col.shoulder, 0.09, isHL('shoulder'));
+
+    // 非持拍手
+    seg(j.lShoulder, j.lElbow, '#94a3b8', 0.068, false);
+    seg(j.lElbow, j.lWrist, '#cbd5e1', 0.056, false);
+
+    // 持拍手（大臂 -> 小臂 -> 手腕）
+    seg(j.rShoulder, j.rElbow, col.upperArm, 0.082, isHL('upperArm'));
+    seg(j.rElbow, j.rWrist, col.forearm, 0.068, isHL('forearm'));
+
+    // 球拍（拍杆 + 拍框）
+    seg(j.rWrist, j.racketHead, '#e2e8f0', 0.022, isHL('wrist'));
+    const pr = cam.project(j.racketHead, window.innerWidth, window.innerHeight);
+    if (pr) {
+      ctx.save();
+      ctx.strokeStyle = isHL('wrist') ? '#4ade80' : '#f8fafc';
+      ctx.lineWidth = Math.max(2, 0.025 * pr.s);
+      ctx.fillStyle = 'rgba(255,255,255,0.16)';
+      if (isHL('wrist')) {
+        ctx.shadowColor = '#4ade80';
+        ctx.shadowBlur = 14;
+      }
+      ctx.beginPath();
+      ctx.ellipse(pr.x, pr.y, 0.11 * pr.s, 0.145 * pr.s, 0.25, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 头部
+    const ph = cam.project(j.head, window.innerWidth, window.innerHeight);
+    if (ph) {
+      ctx.fillStyle = rig.isOpponent ? '#cbd5e1' : '#fef3c7';
+      ctx.beginPath();
+      ctx.arc(ph.x, ph.y, Math.max(5, 0.115 * ph.s), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+
+    // 关节点圆点
+    const jointList = [j.rShoulder, j.rElbow, j.rWrist, j.pelvis, j.rKnee, j.lKnee];
+    for (const pt of jointList) {
+      const pp = cam.project(pt, window.innerWidth, window.innerHeight);
+      if (!pp) continue;
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(pp.x, pp.y, Math.max(2.5, 0.032 * pp.s), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+    }
+  }
+
+  function drawShuttle() {
+    if (!shuttle.active && state.mode === 'rally') return;
+
+    // 尾迹
+    if (shuttle.trail.length > 1) {
+      ctx.save();
+      ctx.beginPath();
+      let started = false;
+      for (const tp of shuttle.trail) {
+        const p = cam.project(tp, window.innerWidth, window.innerHeight);
+        if (!p) continue;
+        if (!started) { ctx.moveTo(p.x, p.y); started = true; }
+        else ctx.lineTo(p.x, p.y);
+      }
+      ctx.strokeStyle = 'rgba(255, 248, 200, 0.45)';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 地面落点阴影
+    const gs = cam.project({ x: shuttle.pos.x, y: 0.01, z: shuttle.pos.z }, window.innerWidth, window.innerHeight);
+    if (gs) {
+      const r = clamp((0.28 - shuttle.pos.y * 0.025) * gs.s, 4, 22);
+      ctx.fillStyle = 'rgba(0,0,0,0.4)';
+      ctx.beginPath();
+      ctx.ellipse(gs.x, gs.y, r, r * 0.45, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    const ps = cam.project(shuttle.pos, window.innerWidth, window.innerHeight);
+    if (ps) {
+      const s = Math.max(5, 0.095 * ps.s);
+      ctx.save();
+      ctx.translate(ps.x, ps.y);
+      // 羽裙
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(-s * 1.1, -s * 1.35);
+      ctx.lineTo(s * 1.1, -s * 1.35);
+      ctx.closePath();
+      ctx.fill();
+      // 球头
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(0, 0, s * 0.55, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  // 右下角：手部握拍与前臂旋转动态特写
+  function drawGripWidget(grip) {
+    const w = gripCanvas.clientWidth;
+    const h = gripCanvas.clientHeight;
+    gCtx.clearRect(0, 0, w, h);
+
+    const isFH = grip.type === 'fh';
+    const cx = w * 0.5;
+    const cy = h * 0.58;
+    const rot = (grip.pronation * Math.PI) / 180;
+
+    gCtx.save();
+    gCtx.translate(cx, cy);
+    gCtx.rotate(rot * 0.42);
+
+    // 前臂
+    gCtx.fillStyle = '#eab308';
+    gCtx.beginPath();
+    gCtx.roundRect(-18, 12, 36, 56, 12);
+    gCtx.fill();
+
+    // 拍柄（八角截面示意）
+    gCtx.fillStyle = '#1e293b';
+    gCtx.strokeStyle = '#94a3b8';
+    gCtx.lineWidth = 1.5;
+    gCtx.beginPath();
+    gCtx.roundRect(-9, -68, 18, 86, 4);
+    gCtx.fill();
+    gCtx.stroke();
+
+    // 拍杆向上延伸
+    gCtx.strokeStyle = '#e2e8f0';
+    gCtx.lineWidth = 4;
+    gCtx.beginPath();
+    gCtx.moveTo(0, -68);
+    gCtx.lineTo(0, -108);
+    gCtx.stroke();
+
+    // 四指抓握（击球瞬间收紧）
+    const clench = grip.fingerClench;
+    const fingerColor = clench > 0.35 ? '#4ade80' : '#fcd34d';
+    gCtx.fillStyle = fingerColor;
+    for (let i = 0; i < 4; i++) {
+      const fy = -8 + i * 11;
+      const fw = 28 + clench * 6;
+      gCtx.beginPath();
+      gCtx.roundRect(-fw * 0.5, fy, fw, 8.5, 4);
+      gCtx.fill();
+    }
+
+    // 拇指（反手顶拍柄高亮！）
+    gCtx.fillStyle = isFH ? '#fde68a' : '#f87171';
+    gCtx.beginPath();
+    if (isFH) {
+      gCtx.roundRect(-22, -24, 14, 24, 6);
+    } else {
+      gCtx.roundRect(-7, -36, 14, 30, 6);
+    }
+    gCtx.fill();
+
+    // 旋转方向箭头
+    gCtx.strokeStyle = isFH ? '#38bdf8' : '#fb7185';
+    gCtx.lineWidth = 2;
+    gCtx.beginPath();
+    gCtx.arc(0, -28, 36, isFH ? -0.9 : 2.1, isFH ? 0.5 : 3.6);
+    gCtx.stroke();
+
+    gCtx.restore();
+
+    ui.gripTag.textContent = isFH ? '正手握拍' : '反手握拍';
+    ui.gripTag.style.color = isFH ? '#4ade80' : '#fb7185';
+    ui.gripDesc.textContent = isFH ? '虎口对准拍框窄面' : '大拇指顶住拍柄宽面';
+    ui.pronationText.textContent = `${isFH ? '内旋' : '外旋'} ${Math.round(grip.pronation)}°`;
+  }
+
+  // ==========================
+  // 8. 主循环
+  // ==========================
+  let lastTime = performance.now();
+
+  function updateUI(t, type) {
+    const ph = getPhaseAt(t);
+    ui.phaseBadge.textContent = ph.name;
+    ui.cueText.innerHTML = CUES[type][ph.id];
+    ui.shotLabel.textContent = type === 'fh' ? '正手高远球' : '反手高远球';
+    ui.shotLabel.style.color = type === 'fh' ? '#4ade80' : '#fb7185';
+
+    ui.partChips.forEach(chip => {
+      chip.classList.toggle('active', ph.parts.includes(chip.dataset.part));
+    });
+
+    const idx = PHASES.findIndex(p => p.id === ph.id);
+    ui.stageLabels.forEach((lbl, i) => lbl.classList.toggle('active', i === idx));
+    return ph.parts;
+  }
+
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+
+    if (state.toastTimer > 0) {
+      state.toastTimer -= dt;
+      if (state.toastTimer <= 0) ui.timingToast.classList.remove('show');
+    }
+
+    let activeParts = [];
+
+    if (state.mode === 'teach') {
+      if (state.teachPlaying) {
+        state.teachT = (state.teachT + dt * 0.42 * state.teachSpeed) % 1;
+        ui.phaseSlider.value = state.teachT.toFixed(3);
+      }
+      player.swingType = state.teachType;
+      player.swingT = state.teachT;
+      player.computePose(state.teachT, state.teachType);
+      activeParts = updateUI(state.teachT, state.teachType);
+
+      // 教学模式下让羽毛球悬停在击球点附近便于观察
+      shuttle.active = true;
+      shuttle.trail = [];
+      shuttle.pos = {
+        x: player.pos.x + (state.teachType === 'fh' ? 0.35 : -0.35),
+        y: 2.38 + Math.sin(state.teachT * Math.PI * 2) * 0.12,
+        z: player.pos.z - 0.15
+      };
+    } else {
+      // 实战对打模式
+      const moveSpeed = 4.6;
+      let mx = 0, mz = 0;
+      if (state.keys['w'] || state.keys['arrowup']) mz -= 1;
+      if (state.keys['s'] || state.keys['arrowdown']) mz += 1;
+      if (state.keys['a'] || state.keys['arrowleft']) mx -= 1;
+      if (state.keys['d'] || state.keys['arrowright']) mx += 1;
+
+      if (mx !== 0 || mz !== 0) {
+        const ml = Math.hypot(mx, mz);
+        player.pos.x += (mx / ml) * moveSpeed * dt;
+        player.pos.z += (mz / ml) * moveSpeed * dt;
+      } else if (state.autoMove && shuttle.active && shuttle.lastHitBy === 'opp') {
+        // 自动辅助跑位到预估落点
+        const tx = clamp(shuttle.pos.x, -2.4, 2.4);
+        const tz = clamp(shuttle.pos.z + 0.35, 1.8, 5.8);
+        player.pos.x = lerp(player.pos.x, tx, 1 - Math.exp(-dt * 4.5));
+        player.pos.z = lerp(player.pos.z, tz, 1 - Math.exp(-dt * 4.5));
+      }
+
+      player.pos.x = clamp(player.pos.x, -2.8, 2.8);
+      player.pos.z = clamp(player.pos.z, 1.0, 6.2);
+
+      if (player.isSwinging) {
+        player.swingT += dt * 1.45;
+        if (player.swingT >= 1) {
+          player.swingT = 0;
+          player.isSwinging = false;
+        }
+      }
+      player.computePose(player.isSwinging ? player.swingT : 0.05, player.swingType);
+      activeParts = updateUI(player.isSwinging ? player.swingT : 0.05, player.swingType);
+      if (player.joints.racketHead) {
+        state.swingArc.push({ ...player.joints.racketHead });
+        if (state.swingArc.length > 26) state.swingArc.shift();
+      }
+
+      // 对手 AI 回球
+      if (shuttle.active) {
+        shuttle.step(dt);
+        const spd = Math.hypot(shuttle.vel.x, shuttle.vel.y, shuttle.vel.z) * 3.6;
+        ui.speedVal.textContent = `${Math.round(spd)} km/h`;
+
+        if (shuttle.lastHitBy === 'player' && shuttle.pos.z < -2.6 && shuttle.vel.y < 0 && shuttle.pos.y < 2.4) {
+          opponent.pos.x = lerp(opponent.pos.x, clamp(shuttle.pos.x, -2.1, 2.1), 0.28);
+          opponent.swingT = 0.55;
+          opponent.isSwinging = true;
+          shuttle.lastHitBy = 'opp';
+          shuttle.launch(
+            { x: shuttle.pos.x, y: 2.25, z: shuttle.pos.z },
+            { x: (Math.random() * 2 - 1) * 1.85, y: 0, z: 3.6 + Math.random() * 1.3 },
+            true
+          );
+          sfx.playHit('fh', 0.72);
+        }
+
+        // 落地重新发球
+        if (shuttle.pos.y <= 0.05) {
+          shuttle.active = false;
+          if (shuttle.lastHitBy === 'opp') {
+            state.score = 0;
+            ui.scoreVal.textContent = '0';
+            showToast('落地！重新发球', '#f87171');
+          }
+          setTimeout(serveBall, 650);
+        }
+      }
+
+      if (opponent.isSwinging) {
+        opponent.swingT += dt * 1.5;
+        if (opponent.swingT >= 1) {
+          opponent.swingT = 0;
+          opponent.isSwinging = false;
+        }
+      }
+      opponent.computePose(opponent.isSwinging ? opponent.swingT : 0.05, opponent.swingType);
+    }
+
+    cam.update(dt, player.pos, shuttle.pos, state.mode === 'teach');
+
+    // 渲染主画面
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    drawCourt(w, h);
+    if (state.mode === 'rally') drawPlayer(opponent, []);
+    drawSwingArc();
+    drawPlayer(player, activeParts);
+    drawShuttle();
+    drawGripWidget(player.gripState);
+
+    requestAnimationFrame(loop);
+  }
+
+  // 启动
+  resize();
+  cam.setPreset('follow');
+  serveBall();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
