@@ -6,22 +6,6 @@
 <title>羽毛球技术动作与对打模拟 - 正/反手高远球生物力学拆解</title>
 <style>
   :root {
-    --bg-dark: #e8f1ee;
-    --panel-bg: rgba(255, 255, 255, 0.88);
-    --panel-border: rgba(15, 118, 110, 0.28);
-    --accent: #059669;
-    --accent-warn: #d97706;
-    --accent-red: #dc2626;
-    --accent-blue: #2563eb;
-    --text-main: #0f172a;
-    --text-sub: #334155;
-    --surface-soft: rgba(15, 23, 42, 0.06);
-    --kbd-bg: rgba(15, 23, 42, 0.08);
-    --kbd-border: rgba(15, 23, 42, 0.2);
-    --grip-bg: radial-gradient(circle at 50% 45%, #f8fafc, #dbeafe);
-  }
-
-  body.night-mode {
     --bg-dark: #0e1714;
     --panel-bg: rgba(15, 28, 24, 0.88);
     --panel-border: rgba(86, 194, 152, 0.28);
@@ -31,10 +15,6 @@
     --accent-blue: #60a5fa;
     --text-main: #eef7f4;
     --text-sub: #9cc2b5;
-    --surface-soft: rgba(255, 255, 255, 0.06);
-    --kbd-bg: rgba(255, 255, 255, 0.12);
-    --kbd-border: rgba(255, 255, 255, 0.22);
-    --grip-bg: radial-gradient(circle at 50% 45%, #1d352e, #0f1b17);
   }
 
   * {
@@ -128,7 +108,7 @@
 
   .btn {
     border: 1px solid transparent;
-    background: var(--surface-soft);
+    background: rgba(255, 255, 255, 0.06);
     color: var(--text-main);
     font-size: 12px;
     font-weight: 600;
@@ -142,15 +122,15 @@
   }
 
   .btn:hover {
-    background: rgba(5, 150, 105, 0.18);
-    border-color: rgba(5, 150, 105, 0.45);
+    background: rgba(56, 211, 153, 0.18);
+    border-color: rgba(56, 211, 153, 0.45);
   }
 
   .btn.active {
     background: linear-gradient(135deg, #10b981, #059669);
-    color: #ffffff;
+    color: #052319;
     border-color: #6ee7b7;
-    box-shadow: 0 2px 10px rgba(16, 185, 129, 0.35);
+    box-shadow: 0 2px 10px rgba(16, 185, 129, 0.4);
   }
 
   .btn.secondary.active {
@@ -160,28 +140,70 @@
   }
 
   .btn.warn {
-    background: rgba(217, 119, 6, 0.16);
-    border-color: rgba(217, 119, 6, 0.42);
-    color: var(--accent-warn);
+    background: rgba(251, 191, 36, 0.14);
+    border-color: rgba(251, 191, 36, 0.35);
+    color: #fde68a;
   }
 
-  /* 底部控制栏 */
-  .bottom-bar {
-    position: absolute;
-    left: 14px;
-    right: 14px;
-    bottom: 12px;
-    padding: 10px 14px;
+  .score-box {
     display: flex;
     align-items: center;
+    gap: 14px;
+    padding: 7px 14px;
+    font-size: 12px;
+  }
+
+  .score-item strong {
+    display: block;
+    font-size: 15px;
+    color: var(--accent);
+    line-height: 1.1;
+  }
+
+  .score-item span {
+    color: var(--text-sub);
+    font-size: 10px;
+  }
+
+  /* 左侧动作提示与部位高亮面板 */
+  .left-panel {
+    position: absolute;
+    top: 74px;
+    left: 14px;
+    width: 248px;
+    padding: 12px;
+    z-index: 15;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .section-title {
+    font-size: 11px;
+    text-transform: uppercase;
+    color: var(--text-sub);
+    letter-spacing: 0.8px;
+    display: flex;
     justify-content: space-between;
-    gap: 12px;
-    z-index: 20;
+    align-items: center;
+  }
+
+  .phase-badge {
+    display: inline-block;
+    padding: 3px 8px;
+    border-radius: 99px;
+    font-size: 11px;
+    font-weight: 700;
+    background: rgba(56, 211, 153, 0.2);
+    color: #6ee7b7;
+    border: 1px solid rgba(56, 211, 153, 0.4);
+  }
+
   .cue-text {
     font-size: 12px;
     line-height: 1.5;
-    color: var(--text-main);
-    background: var(--surface-soft);
+    color: #e6f4ef;
+    background: rgba(0, 0, 0, 0.28);
     padding: 8px 10px;
     border-radius: 8px;
     border-left: 3px solid var(--accent);
@@ -200,8 +222,8 @@
     font-size: 11px;
     padding: 5px 7px;
     border-radius: 6px;
-    background: var(--surface-soft);
-    border: 1px solid var(--panel-border);
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
     color: var(--text-sub);
     transition: all 0.14s ease;
   }
@@ -214,10 +236,121 @@
   }
 
   .part-chip.active {
-    color: var(--text-main);
-    background: rgba(245, 158, 11, 0.22);
-    border-color: rgba(245, 158, 11, 0.75);
-    box-shadow: 0 0 10px rgba(245, 158, 11, 0.28);
+    color: #fff;
+    background: rgba(251, 191, 36, 0.18);
+    border-color: rgba(251, 191, 36, 0.65);
+    box-shadow: 0 0 10px rgba(251, 191, 36, 0.25);
+    font-weight: 600;
+  }
+
+  /* 击球时机评价浮层 */
+  .timing-toast {
+    position: absolute;
+    top: 86px;
+    left: 50%;
+    transform: translateX(-50%) scale(0.9);
+    font-size: 26px;
+    font-weight: 900;
+    letter-spacing: 1px;
+    padding: 4px 18px;
+    border-radius: 99px;
+    opacity: 0;
+    pointer-events: none;
+    transition: all 0.22s ease;
+    text-shadow: 0 4px 14px rgba(0, 0, 0, 0.6);
+    z-index: 25;
+  }
+
+  .timing-toast.show {
+    opacity: 1;
+    transform: translateX(-50%) scale(1);
+  }
+
+  /* 右下角 握拍与发力特写小窗 */
+  .grip-widget {
+    position: absolute;
+    right: 14px;
+    bottom: 92px;
+    width: 224px;
+    padding: 10px;
+    z-index: 15;
+  }
+
+  #gripCanvas {
+    display: block;
+    width: 100%;
+    height: 156px;
+    border-radius: 8px;
+    background: radial-gradient(circle at 50% 45%, #1d352e, #0f1b17);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    margin-top: 6px;
+  }
+
+  .grip-info {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    margin-top: 6px;
+    color: var(--text-sub);
+  }
+
+  .grip-info strong {
+    color: var(--accent-warn);
+  }
+
+  /* 底部控制栏 */
+  .bottom-bar {
+    position: absolute;
+    left: 14px;
+    right: 14px;
+    bottom: 12px;
+    padding: 10px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    z-index: 20;
+    flex-wrap: wrap;
+  }
+
+  .control-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .slider-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--text-sub);
+  }
+
+  input[type="range"] {
+    accent-color: var(--accent);
+    cursor: pointer;
+    height: 5px;
+  }
+
+  .timeline {
+    flex: 1;
+    min-width: 200px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .stage-labels {
+    display: flex;
+    justify-content: space-between;
+    font-size: 10px;
+    color: var(--text-sub);
+  }
+
+  .stage-labels span.active {
+    color: var(--accent);
     font-weight: 700;
   }
 
@@ -250,23 +383,11 @@
       bottom: 122px;
     }
     #gripCanvas {
-    display: block;
-    width: 100%;
-    height: 156px;
-    border-radius: 8px;
-    background: var(--grip-bg);
-    border: 1px solid var(--panel-border);
-    margin-top: 6px;
-  }
-  kbd {
-    background: var(--kbd-bg);
-    border: 1px solid var(--kbd-border);
-    border-radius: 4px;
-    padding: 1px 5px;
-    font-size: 11px;
-    color: var(--text-main);
-    font-family: inherit;
-  }
+      height: 110px;
+    }
+    .brand span {
+      display: none;
+    }
   }
 </style>
 </head>
@@ -289,10 +410,9 @@
     </div>
 
     <div class="glass mode-switch">
-      <button id="btnTheme" class="btn warn" title="切换白天/夜间照明">☀️ 白天模式</button>
       <button id="btnModeRally" class="btn active">实战对打</button>
       <button id="btnModeTeach" class="btn secondary">动作慢放教学</button>
-      <button id="btnSound" class="btn" title="开关合成音效">🔊 音效开</button>
+      <button id="btnSound" class="btn warn" title="开关合成音效">🔊 音效开</button>
     </div>
 
     <div class="glass score-box">
@@ -322,15 +442,8 @@
     </div>
 
     <div class="section-title" style="margin-top:2px;">
-      <span>视角切换（可拖拽/滚轮）</span>
-    </div>
-    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px;">
-      <button class="btn cam-btn active" data-cam="follow">跟随</button>
-      <button class="btn cam-btn" data-cam="front">正面</button>
-      <button class="btn cam-btn" data-cam="rear">背面</button>
-      <button class="btn cam-btn" data-cam="left">左侧</button>
-      <button class="btn cam-btn" data-cam="right">右侧</button>
-      <button class="btn cam-btn" data-cam="top">俯瞰</button>
+      <span>发力部位联动高亮</span>
+      <span id="shotLabel" style="color:#60a5fa;font-weight:700;">正手高远球</span>
     </div>
     <div class="part-list" id="partList">
       <div class="part-chip" data-part="legs"><span class="dot" style="background:#38bdf8"></span>下肢 / 脚步</div>
@@ -546,48 +659,10 @@
 
   class Camera3D {
     constructor() {
-      this.mode = 'follow'; // follow | front | rear | left | right | top
-      this.pos = { x: 4.8, y: 2.6, z: 7.4 };
+      this.mode = 'side'; // side | rear | front | follow
+      this.pos = { x: 8.6, y: 3.2, z: 3.2 };
       this.target = { x: 0, y: 1.4, z: 2.6 };
-      this.fov = 50;
-      this.yawOffset = 0.42;
-      this.pitchOffset = 0.28;
-      this.distance = 6.2;
-      this.dragging = false;
-      this.lastX = 0;
-      this.lastY = 0;
-    }
-    setPreset(mode) {
-      this.mode = mode;
-      if (mode === 'front') { this.yawOffset = Math.PI; this.pitchOffset = 0.16; this.distance = 5.4; }
-      else if (mode === 'rear') { this.yawOffset = 0; this.pitchOffset = 0.22; this.distance = 5.4; }
-      else if (mode === 'left') { this.yawOffset = -Math.PI * 0.5; this.pitchOffset = 0.18; this.distance = 5.6; }
-      else if (mode === 'right') { this.yawOffset = Math.PI * 0.5; this.pitchOffset = 0.18; this.distance = 5.6; }
-      else if (mode === 'top') { this.yawOffset = 0.01; this.pitchOffset = 1.25; this.distance = 9.5; }
-      else { this.yawOffset = 0.48; this.pitchOffset = 0.28; this.distance = 6.6; }
-    }
-    update(dt, playerPos, shuttlePos, isTeach) {
-      const target = isTeach
-        ? { x: playerPos.x, y: 1.48, z: playerPos.z }
-        : { x: playerPos.x * 0.4, y: 1.45, z: clamp(playerPos.z * 0.65, 0.5, 4.2) };
-
-      const horiz = Math.cos(this.pitchOffset) * this.distance;
-      const desiredPos = {
-        x: target.x + Math.sin(this.yawOffset) * horiz,
-        y: Math.max(0.9, target.y + Math.sin(this.pitchOffset) * this.distance),
-        z: target.z + Math.cos(this.yawOffset) * horiz
-      };
-      if (this.mode === 'follow' && !this.dragging && !isTeach) {
-        desiredPos.x = lerp(desiredPos.x, shuttlePos.x * 0.35 + 3.4, 0.25);
-      }
-
-      const k = 1 - Math.exp(-dt * 8.0);
-      this.pos.x = lerp(this.pos.x, desiredPos.x, k);
-      this.pos.y = lerp(this.pos.y, desiredPos.y, k);
-      this.pos.z = lerp(this.pos.z, desiredPos.z, k);
-      this.target.x = lerp(this.target.x, target.x, k);
-      this.target.y = lerp(this.target.y, target.y, k);
-      this.target.z = lerp(this.target.z, target.z, k);
+      this.fov = 52;
     }
     update(dt, playerPos, shuttlePos, isTeach) {
       let desiredPos, desiredTarget;
@@ -954,8 +1029,7 @@
         pelvis, shoulderCenter, neck, head,
         lHip, rHip, lKnee, rKnee, lFoot, rFoot,
         lShoulder, rShoulder, lElbow, lWrist,
-        rElbow, rWrist, racketHead, rDirW,
-        yaw, chestFront: toWorld(0, 0.28, -0.22, pelvis), backPlate: toWorld(0, 0.28, 0.22, pelvis)
+        rElbow, rWrist, racketHead, rDirW
       };
       this.gripState = {
         type,
@@ -1039,7 +1113,6 @@
 
   const state = {
     mode: 'rally', // rally | teach
-    isNight: false, // 默认白天模式
     teachPlaying: true,
     teachType: 'fh',
     teachT: 0,
@@ -1048,13 +1121,11 @@
     score: 0,
     best: 0,
     keys: {},
-    toastTimer: 0,
-    swingArc: []
+    toastTimer: 0
   };
 
   // DOM 引用
   const ui = {
-    btnTheme: document.getElementById('btnTheme'),
     btnModeRally: document.getElementById('btnModeRally'),
     btnModeTeach: document.getElementById('btnModeTeach'),
     btnSound: document.getElementById('btnSound'),
@@ -1079,10 +1150,10 @@
     speedSlider: document.getElementById('speedSlider'),
     speedRateLabel: document.getElementById('speedRateLabel'),
     stageLabels: [...document.querySelectorAll('#stageLabels span')],
-  ui.btnTheme.onclick = () => {
-    state.isNight = !state.isNight;
-    document.body.classList.toggle('night-mode', state.isNight);
-    ui.btnTheme.textContent = state.isNight ? '🌙 夜间模式' : '☀️ 白天模式';
+    btnAutoMove: document.getElementById('btnAutoMove'),
+    btnHitFH: document.getElementById('btnHitFH'),
+    btnHitBH: document.getElementById('btnHitBH'),
+    btnServe: document.getElementById('btnServe')
   };
 
   function showToast(text, color = '#4ade80') {
@@ -1193,30 +1264,30 @@
     btn.onclick = () => {
       ui.camBtns.forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
-      cam.setPreset(btn.dataset.cam);
+      cam.mode = btn.dataset.cam;
     };
   });
 
-  // 鼠标拖拽旋转相机与滚轮缩放
-  mainCanvas.addEventListener('mousedown', (e) => {
-    cam.dragging = true;
-    cam.lastX = e.clientX;
-    cam.lastY = e.clientY;
-  });
-  window.addEventListener('mouseup', () => { cam.dragging = false; });
-  window.addEventListener('mousemove', (e) => {
-    if (!cam.dragging) return;
-    const dx = e.clientX - cam.lastX;
-    const dy = e.clientY - cam.lastY;
-    cam.lastX = e.clientX;
-    cam.lastY = e.clientY;
-    cam.yawOffset -= dx * 0.008;
-    cam.pitchOffset = clamp(cam.pitchOffset + dy * 0.007, 0.06, 1.38);
-  });
-  mainCanvas.addEventListener('wheel', (e) => {
-    e.preventDefault();
-    cam.distance = clamp(cam.distance + e.deltaY * 0.006, 2.8, 14.5);
-  }, { passive: false });
+  ui.btnPlayPause.onclick = () => {
+    state.teachPlaying = !state.teachPlaying;
+    ui.btnPlayPause.textContent = state.teachPlaying ? '⏸ 暂停' : '▶ 播放';
+    ui.btnPlayPause.classList.toggle('active', state.teachPlaying);
+  };
+
+  ui.btnTeachFH.onclick = () => {
+    state.teachType = 'fh';
+    ui.btnTeachFH.classList.add('active');
+    ui.btnTeachBH.classList.remove('active');
+  };
+
+  ui.btnTeachBH.onclick = () => {
+    state.teachType = 'bh';
+    ui.btnTeachBH.classList.add('active');
+    ui.btnTeachFH.classList.remove('active');
+  };
+
+  ui.phaseSlider.oninput = () => {
+    state.teachT = parseFloat(ui.phaseSlider.value);
     state.teachPlaying = false;
     ui.btnPlayPause.textContent = '▶ 播放';
     ui.btnPlayPause.classList.remove('active');
@@ -1250,9 +1321,9 @@
     } else if (k === 'k') {
       e.preventDefault();
       attemptPlayerHit('bh');
-    } else if (['1', '2', '3', '4', '5', '6'].includes(k)) {
-      const modes = ['follow', 'front', 'rear', 'left', 'right', 'top'];
-      cam.setPreset(modes[Number(k) - 1]);
+    } else if (['1', '2', '3', '4'].includes(k)) {
+      const modes = ['side', 'rear', 'front', 'follow'];
+      cam.mode = modes[Number(k) - 1];
       ui.camBtns.forEach(b => b.classList.toggle('active', b.dataset.cam === cam.mode));
     }
   });
@@ -1301,29 +1372,13 @@
   }
 
   function drawCourt(w, h) {
-    const night = state.isNight;
-    // 场馆背景（默认白天自然光场 / 夜间聚光灯）
+    // 场馆顶部柔光背景
     const bg = ctx.createLinearGradient(0, 0, 0, h);
-    if (night) {
-      bg.addColorStop(0, '#07100e');
-      bg.addColorStop(0.5, '#10241f');
-      bg.addColorStop(1, '#091411');
-    } else {
-      bg.addColorStop(0, '#dbeafe');
-      bg.addColorStop(0.45, '#eff6ff');
-      bg.addColorStop(1, '#cbd5e1');
-    }
+    bg.addColorStop(0, '#0a1412');
+    bg.addColorStop(0.45, '#122620');
+    bg.addColorStop(1, '#0c1814');
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, w, h);
-
-    // 夜间顶灯光锥氛围
-    if (night) {
-      const spot = ctx.createRadialGradient(w * 0.5, h * 0.12, 30, w * 0.5, h * 0.45, w * 0.55);
-      spot.addColorStop(0, 'rgba(226, 252, 239, 0.16)');
-      spot.addColorStop(1, 'rgba(0, 0, 0, 0)');
-      ctx.fillStyle = spot;
-      ctx.fillRect(0, 0, w, h);
-    }
 
     // 木纹外围地板
     drawQuad([
@@ -1331,168 +1386,54 @@
       { x: 5.2, y: 0, z: -8.8 },
       { x: 5.2, y: 0, z: 8.8 },
       { x: -5.2, y: 0, z: 8.8 }
-    ], night ? '#3b2b1d' : '#c9a679', night ? '#5e432c' : '#9c784c', 2);
+    ], '#3b2b1d', '#5e432c', 2);
 
-    // 深绿专业地胶（白天更明亮清爽）
+    // 深绿专业地胶
     drawQuad([
       { x: -COURT.halfW - 0.3, y: 0, z: -COURT.halfL - 0.3 },
       { x: COURT.halfW + 0.3, y: 0, z: -COURT.halfL - 0.3 },
       { x: COURT.halfW + 0.3, y: 0, z: COURT.halfL + 0.3 },
       { x: -COURT.halfW - 0.3, y: 0, z: COURT.halfL + 0.3 }
-    ], night ? '#146b4e' : '#1f9d72');
-  function drawCapsule3D(a, b, r, fill, stroke, glow = false) {
-    const pa = cam.project(a, window.innerWidth, window.innerHeight);
-    const pb = cam.project(b, window.innerWidth, window.innerHeight);
-    if (!pa || !pb) return;
-    const rad = Math.max(3, r * ((pa.s + pb.s) * 0.5));
+    ], '#146b4e');
+
+    // 透视辅助网格
     ctx.save();
-    if (glow) {
-      ctx.shadowColor = fill;
-      ctx.shadowBlur = state.isNight ? 18 : 10;
+    for (let z = -6; z <= 6; z += 2) {
+      drawLine3D({ x: -COURT.halfW, y: 0.002, z }, { x: COURT.halfW, y: 0.002, z }, 'rgba(255,255,255,0.08)', 1);
     }
-    ctx.strokeStyle = stroke || '#0f172a';
-    ctx.lineWidth = rad * 2 + 2.4;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(pa.x, pa.y);
-    ctx.lineTo(pb.x, pb.y);
-    ctx.stroke();
-
-    ctx.strokeStyle = fill;
-    ctx.lineWidth = rad * 2;
-    ctx.beginPath();
-    ctx.moveTo(pa.x, pa.y);
-    ctx.lineTo(pb.x, pb.y);
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  function drawPlayer(rig, activeParts = []) {
-    const j = rig.joints;
-    if (!j.pelvis) return;
-    const isHL = (p) => !rig.isOpponent && activeParts.includes(p);
-
-    // 地面朝向指示环（前/后/左/右强辨识）
-    const sh = cam.project({ x: rig.pos.x, y: 0.015, z: rig.pos.z }, window.innerWidth, window.innerHeight);
-    if (sh) {
-      ctx.save();
-      ctx.translate(sh.x, sh.y);
-      ctx.strokeStyle = rig.isOpponent ? '#64748b' : (rig.swingType === 'fh' ? '#10b981' : '#f43f5e');
-      ctx.lineWidth = 2.4;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, 0.52 * sh.s, 0.24 * sh.s, 0, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.fillStyle = 'rgba(0,0,0,0.28)';
-      ctx.fill();
-      ctx.restore();
-    }
-
-    const night = state.isNight;
-    const leftLimbColor = night ? '#38bdf8' : '#0284c7';   // 左侧冷色/青蓝
-    const rightLimbColor = night ? '#fb923c' : '#ea580c';  // 右侧（持拍侧）暖色/橙红
-    const torsoColor = rig.isOpponent ? '#64748b' : (rig.swingType === 'fh' ? '#0f766e' : '#be123c');
-
-    // 转肩/转髋指示线（清晰展示身体旋转）
-    drawLine3D(j.lShoulder, j.rShoulder, night ? '#fde047' : '#d97706', 3.5);
-    drawLine3D(j.lHip, j.rHip, night ? '#c4b5fd' : '#7c3aed', 3);
-
-    // 下肢体积胶囊（左冷色 / 右暖色）
-    drawCapsule3D(j.lHip, j.lKnee, 0.085, leftLimbColor, '#0f172a', isHL('legs'));
-    drawCapsule3D(j.lKnee, j.lFoot, 0.072, leftLimbColor, '#0f172a', isHL('legs'));
-    drawCapsule3D(j.rHip, j.rKnee, 0.088, rightLimbColor, '#0f172a', isHL('legs'));
-    drawCapsule3D(j.rKnee, j.rFoot, 0.074, rightLimbColor, '#0f172a', isHL('legs'));
-
-    // 躯干与前后标识块
-    drawCapsule3D(j.pelvis, j.shoulderCenter, 0.155, torsoColor, '#0f172a', isHL('waist'));
-    const pFront = cam.project(j.chestFront, window.innerWidth, window.innerHeight);
-    if (pFront) {
-      ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 11px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(rig.swingType === 'fh' ? '前·正' : '前·反', pFront.x, pFront.y);
-    }
-    const pBack = cam.project(j.backPlate, window.innerWidth, window.innerHeight);
-    if (pBack) {
-      ctx.fillStyle = '#fef08a';
-      ctx.font = 'bold 10px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(rig.isOpponent ? 'AI' : '背·08', pBack.x, pBack.y);
-    }
-
-    // 非持拍手（左臂）
-    drawCapsule3D(j.lShoulder, j.lElbow, 0.065, leftLimbColor, '#0f172a', isHL('shoulder'));
-    drawCapsule3D(j.lElbow, j.lWrist, 0.055, '#bae6fd', '#0f172a', false);
-
-    // 持拍手（右臂：大臂 -> 小臂 -> 手腕）
-    drawCapsule3D(j.rShoulder, j.rElbow, 0.078, rightLimbColor, '#0f172a', isHL('upperArm'));
-    drawCapsule3D(j.rElbow, j.rWrist, 0.065, night ? '#fde047' : '#eab308', '#0f172a', isHL('forearm'));
-
-    // 球拍（拍杆 + 拍框）
-    drawCapsule3D(j.rWrist, j.racketHead, 0.022, night ? '#f8fafc' : '#1e293b', '#0f172a', isHL('wrist'));
-    const pr = cam.project(j.racketHead, window.innerWidth, window.innerHeight);
-    if (pr) {
-      ctx.save();
-      ctx.strokeStyle = rig.swingType === 'fh' ? '#10b981' : '#f43f5e';
-      ctx.lineWidth = Math.max(2.6, 0.028 * pr.s);
-      ctx.fillStyle = rig.swingType === 'fh' ? 'rgba(16,185,129,0.22)' : 'rgba(244,63,94,0.22)';
-      ctx.beginPath();
-      ctx.ellipse(pr.x, pr.y, 0.125 * pr.s, 0.16 * pr.s, 0.25, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    // 头部与面朝指示
-    const ph = cam.project(j.head, window.innerWidth, window.innerHeight);
-    if (ph) {
-      ctx.fillStyle = rig.isOpponent ? '#cbd5e1' : '#fde68a';
-      ctx.beginPath();
-      ctx.arc(ph.x, ph.y, Math.max(6, 0.125 * ph.s), 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = '#0f172a';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-    }
-
-    // 关节点高亮球体
-    const jointList = [
-      { p: j.rShoulder, c: '#fb7185' },
-      { p: j.rElbow, c: '#fb923c' },
-      { p: j.rWrist, c: '#22c55e' },
-      { p: j.pelvis, c: '#a78bfa' }
-    ];
-    for (const item of jointList) {
-      const pp = cam.project(item.p, window.innerWidth, window.innerHeight);
-      if (!pp) continue;
-      ctx.fillStyle = item.c;
-      ctx.beginPath();
-      ctx.arc(pp.x, pp.y, Math.max(3.5, 0.042 * pp.s), 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = '#0f172a';
-      ctx.lineWidth = 1.4;
-      ctx.stroke();
-    }
-  }
-
-  function drawSwingArc() {
-    if (state.swingArc.length < 2) return;
-    ctx.save();
-    for (let i = 1; i < state.swingArc.length; i++) {
-      const p0 = cam.project(state.swingArc[i - 1], window.innerWidth, window.innerHeight);
-      const p1 = cam.project(state.swingArc[i], window.innerWidth, window.innerHeight);
-      if (!p0 || !p1) continue;
-      const alpha = (i / state.swingArc.length) * 0.72;
-      ctx.strokeStyle = player.swingType === 'fh'
-        ? `rgba(16, 185, 129, ${alpha})`
-        : `rgba(244, 63, 94, ${alpha})`;
-      ctx.lineWidth = 3 + (i / state.swingArc.length) * 10;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(p0.x, p0.y);
-      ctx.lineTo(p1.x, p1.y);
-      ctx.stroke();
+    for (let x = -2; x <= 2; x += 1) {
+      drawLine3D({ x, y: 0.002, z: -COURT.halfL }, { x, y: 0.002, z: COURT.halfL }, 'rgba(255,255,255,0.08)', 1);
     }
     ctx.restore();
+
+    // 标准白线
+    const lc = 'rgba(244, 252, 248, 0.92)';
+    const lw = 2;
+    drawLine3D({ x: -COURT.halfW, y: 0.004, z: -COURT.halfL }, { x: COURT.halfW, y: 0.004, z: -COURT.halfL }, lc, lw);
+    drawLine3D({ x: -COURT.halfW, y: 0.004, z: COURT.halfL }, { x: COURT.halfW, y: 0.004, z: COURT.halfL }, lc, lw);
+    drawLine3D({ x: -COURT.halfW, y: 0.004, z: -COURT.halfL }, { x: -COURT.halfW, y: 0.004, z: COURT.halfL }, lc, lw);
+    drawLine3D({ x: COURT.halfW, y: 0.004, z: -COURT.halfL }, { x: COURT.halfW, y: 0.004, z: COURT.halfL }, lc, lw);
+    // 单打边线
+    drawLine3D({ x: -COURT.singlesHalfW, y: 0.004, z: -COURT.halfL }, { x: -COURT.singlesHalfW, y: 0.004, z: COURT.halfL }, lc, 1.5);
+    drawLine3D({ x: COURT.singlesHalfW, y: 0.004, z: -COURT.halfL }, { x: COURT.singlesHalfW, y: 0.004, z: COURT.halfL }, lc, 1.5);
+    // 前发球线 & 中线
+    drawLine3D({ x: -COURT.halfW, y: 0.004, z: COURT.serviceShort }, { x: COURT.halfW, y: 0.004, z: COURT.serviceShort }, lc, 1.5);
+    drawLine3D({ x: -COURT.halfW, y: 0.004, z: -COURT.serviceShort }, { x: COURT.halfW, y: 0.004, z: -COURT.serviceShort }, lc, 1.5);
+    drawLine3D({ x: 0, y: 0.004, z: COURT.serviceShort }, { x: 0, y: 0.004, z: COURT.halfL }, lc, 1.5);
+    drawLine3D({ x: 0, y: 0.004, z: -COURT.serviceShort }, { x: 0, y: 0.004, z: -COURT.halfL }, lc, 1.5);
+
+    // 球网
+    drawQuad([
+      { x: -COURT.halfW, y: 0.76, z: 0 },
+      { x: COURT.halfW, y: 0.76, z: 0 },
+      { x: COURT.halfW, y: COURT.netH, z: 0 },
+      { x: -COURT.halfW, y: COURT.netH, z: 0 }
+    ], 'rgba(235, 245, 240, 0.22)', 'rgba(255,255,255,0.55)', 1.2);
+    // 网顶白带
+    drawLine3D({ x: -COURT.halfW, y: COURT.netH, z: 0 }, { x: COURT.halfW, y: COURT.netH, z: 0 }, '#ffffff', 3.5);
+    // 网柱
+    drawLine3D({ x: -COURT.halfW, y: 0, z: 0 }, { x: -COURT.halfW, y: COURT.netH + 0.05, z: 0 }, '#cbd5e1', 4);
+    drawLine3D({ x: COURT.halfW, y: 0, z: 0 }, { x: COURT.halfW, y: COURT.netH + 0.05, z: 0 }, '#cbd5e1', 4);
   }
 
   function drawPlayer(rig, activeParts = []) {
@@ -1817,10 +1758,6 @@
       }
       player.computePose(player.isSwinging ? player.swingT : 0.05, player.swingType);
       activeParts = updateUI(player.isSwinging ? player.swingT : 0.05, player.swingType);
-      if (player.joints.racketHead) {
-        state.swingArc.push({ ...player.joints.racketHead });
-        if (state.swingArc.length > 26) state.swingArc.shift();
-      }
 
       // 对手 AI 回球
       if (shuttle.active) {
@@ -1870,7 +1807,6 @@
     const h = window.innerHeight;
     drawCourt(w, h);
     if (state.mode === 'rally') drawPlayer(opponent, []);
-    drawSwingArc();
     drawPlayer(player, activeParts);
     drawShuttle();
     drawGripWidget(player.gripState);
@@ -1880,7 +1816,6 @@
 
   // 启动
   resize();
-  cam.setPreset('follow');
   serveBall();
   requestAnimationFrame(loop);
 })();
