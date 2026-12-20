@@ -1,0 +1,1023 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>小人投篮 · 物理手感实验室 (iPad + Mac 双端版)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-touch-callout: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      overscroll-behavior: none;
+      background-color: #f3f6fb;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      color: #0f172a;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    body.dark-mode {
+      background-color: #0b1120;
+      color: #f1f5f9;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: crosshair;
+    }
+
+    .glass-panel {
+      background: rgba(255, 255, 255, 0.9);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1.5px solid rgba(15, 23, 42, 0.14);
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+      color: #0f172a;
+    }
+
+    body.dark-mode .glass-panel {
+      background: rgba(15, 23, 42, 0.84);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+      color: #f1f5f9;
+    }
+
+    .touch-btn {
+      width: 66px;
+      height: 66px;
+      border-radius: 50%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 20px;
+      touch-action: none;
+      transition: transform 0.08s ease, background-color 0.1s ease;
+      cursor: pointer;
+    }
+
+    .touch-btn:active,
+    .touch-btn.pressed {
+      transform: scale(0.9);
+      background: rgba(2, 132, 199, 0.28) !important;
+      border-color: rgba(2, 132, 199, 0.85) !important;
+    }
+
+    body.dark-mode .touch-btn:active,
+    body.dark-mode .touch-btn.pressed {
+      background: rgba(56, 189, 248, 0.32) !important;
+      border-color: rgba(56, 189, 248, 0.9) !important;
+    }
+
+    /* 参数滑块样式 */
+    input[type="range"] {
+      -webkit-appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.15);
+      outline: none;
+    }
+    body.dark-mode input[type="range"] {
+      background: rgba(255, 255, 255, 0.2);
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #0284c7;
+      border: 2px solid #fff;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+      cursor: pointer;
+    }
+
+    @keyframes floatUpFade {
+      0% { opacity: 0; transform: translate(-50%, 10px) scale(0.88); }
+      18% { opacity: 1; transform: translate(-50%, -10px) scale(1.06); }
+      80% { opacity: 1; transform: translate(-50%, -26px) scale(1); }
+      100% { opacity: 0; transform: translate(-50%, -44px) scale(0.95); }
+    }
+    .toast-anim {
+      animation: floatUpFade 1.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+  </style>
+</head>
+<body class="relative w-screen h-screen overflow-hidden">
+
+  <canvas id="simCanvas"></canvas>
+
+  <!-- 顶部 HUD -->
+  <header class="pointer-events-none fixed top-0 left-0 right-0 z-20 flex flex-wrap items-center justify-between gap-2 p-3 sm:p-4">
+    <div class="pointer-events-auto glass-panel flex items-center gap-2.5 rounded-2xl px-3.5 py-2">
+      <span class="text-xl">🏀</span>
+      <div>
+        <h1 class="text-sm font-bold leading-tight sm:text-base">小人投篮 · 物理实验室</h1>
+        <p class="text-[10px] opacity-70">iPad触控 / Mac键盘(AD移动·W/空格跳·R回球) · 拖拽投篮</p>
+      </div>
+    </div>
+
+    <!-- 计分 & 风速指示 -->
+    <div class="pointer-events-auto glass-panel flex items-center gap-3.5 rounded-2xl px-4 py-1.5">
+      <div class="text-center">
+        <div class="text-[10px] opacity-70">得分</div>
+        <div id="scoreVal" class="text-lg font-extrabold text-amber-600 tabular-nums leading-tight">0</div>
+      </div>
+      <div class="h-6 w-px bg-current opacity-15"></div>
+      <div class="text-center">
+        <div class="text-[10px] opacity-70">连中</div>
+        <div id="streakVal" class="text-lg font-extrabold text-sky-600 tabular-nums leading-tight">0</div>
+      </div>
+      <div class="h-6 w-px bg-current opacity-15"></div>
+      <div class="text-center min-w-[54px]">
+        <div class="text-[10px] opacity-70">风力</div>
+        <div id="windBadge" class="text-xs font-bold tabular-nums leading-tight">0.0 →</div>
+      </div>
+    </div>
+
+    <!-- 右侧工具按钮 -->
+    <div class="pointer-events-auto flex items-center gap-1.5 sm:gap-2">
+      <button id="panelToggleBtn" class="glass-panel rounded-xl px-3 py-2 text-xs font-bold active:scale-95">⚙️ 参数</button>
+      <button id="themeBtn" class="glass-panel rounded-xl px-3 py-2 text-xs font-bold active:scale-95">☀️ 白天</button>
+      <button id="soundBtn" class="glass-panel rounded-xl px-3 py-2 text-xs font-bold active:scale-95">🔊</button>
+      <button id="resetBtn" class="glass-panel rounded-xl px-3 py-2 text-xs font-bold active:scale-95">↻ 重置</button>
+    </div>
+  </header>
+
+  <!-- 右侧可折叠物理参数配置面板 -->
+  <aside id="paramPanel" class="glass-panel fixed top-20 right-3 z-30 w-72 max-h-[calc(100vh-180px)] overflow-y-auto rounded-2xl p-4 hidden transition-all">
+    <div class="flex items-center justify-between mb-3">
+      <h2 class="text-sm font-extrabold">🧪 物理参数配置</h2>
+      <button id="closePanelBtn" class="text-xs font-bold opacity-60 hover:opacity-100 px-2 py-0.5 rounded-lg">✕</button>
+    </div>
+
+    <!-- 星球重力预设 -->
+    <div class="mb-3">
+      <div class="text-[11px] font-bold opacity-70 mb-1.5">重力预设</div>
+      <div class="grid grid-cols-4 gap-1.5">
+        <button data-g="9.8" class="preset-btn rounded-lg bg-sky-500/15 hover:bg-sky-500/25 py-1 text-[11px] font-bold">地球</button>
+        <button data-g="1.6" class="preset-btn rounded-lg bg-sky-500/15 hover:bg-sky-500/25 py-1 text-[11px] font-bold">月球</button>
+        <button data-g="3.7" class="preset-btn rounded-lg bg-sky-500/15 hover:bg-sky-500/25 py-1 text-[11px] font-bold">火星</button>
+        <button data-g="24.8" class="preset-btn rounded-lg bg-sky-500/15 hover:bg-sky-500/25 py-1 text-[11px] font-bold">木星</button>
+      </div>
+    </div>
+
+    <div class="space-y-3 text-xs">
+      <!-- 重力 -->
+      <div>
+        <div class="flex justify-between mb-1">
+          <span class="font-semibold">重力加速度 (g)</span>
+          <span id="valGravity" class="font-bold text-sky-600 tabular-nums">9.8 m/s²</span>
+        </div>
+        <input id="slGravity" type="range" min="1.6" max="25.0" step="0.1" value="9.8" />
+      </div>
+
+      <!-- 弹性系数 -->
+      <div>
+        <div class="flex justify-between mb-1">
+          <span class="font-semibold">弹性系数 (反弹)</span>
+          <span id="valBounce" class="font-bold text-sky-600 tabular-nums">0.76</span>
+        </div>
+        <input id="slBounce" type="range" min="0.20" max="0.98" step="0.02" value="0.76" />
+      </div>
+
+      <!-- 空气阻力 -->
+      <div>
+        <div class="flex justify-between mb-1">
+          <span class="font-semibold">空气阻力系数</span>
+          <span id="valDrag" class="font-bold text-sky-600 tabular-nums">0.08</span>
+        </div>
+        <input id="slDrag" type="range" min="0.00" max="0.40" step="0.01" value="0.08" />
+      </div>
+
+      <!-- 风力 -->
+      <div>
+        <div class="flex justify-between mb-1">
+          <span class="font-semibold">环境风力</span>
+          <span id="valWind" class="font-bold text-sky-600 tabular-nums">0.0 m/s²</span>
+        </div>
+        <input id="slWind" type="range" min="-15" max="15" step="0.5" value="0" />
+      </div>
+
+      <!-- 投篮力度倍率 -->
+      <div>
+        <div class="flex justify-between mb-1">
+          <span class="font-semibold">投篮力度倍率</span>
+          <span id="valPower" class="font-bold text-sky-600 tabular-nums">1.00x</span>
+        </div>
+        <input id="slPower" type="range" min="0.60" max="1.60" step="0.05" value="1.00" />
+      </div>
+
+      <!-- 小人移速 -->
+      <div>
+        <div class="flex justify-between mb-1">
+          <span class="font-semibold">小人移动速度</span>
+          <span id="valSpeed" class="font-bold text-sky-600 tabular-nums">300</span>
+        </div>
+        <input id="slSpeed" type="range" min="150" max="520" step="10" value="300" />
+      </div>
+
+      <!-- 小人跳跃力度 -->
+      <div>
+        <div class="flex justify-between mb-1">
+          <span class="font-semibold">小人跳跃力度</span>
+          <span id="valJump" class="font-bold text-sky-600 tabular-nums">590</span>
+        </div>
+        <input id="slJump" type="range" min="350" max="900" step="10" value="590" />
+      </div>
+
+      <!-- 抛物线预览开关 -->
+      <label class="flex items-center justify-between pt-1 cursor-pointer">
+        <span class="font-semibold">显示抛物线预测线</span>
+        <input id="chkTrajectory" type="checkbox" checked class="w-4 h-4 accent-sky-600" />
+      </label>
+
+      <button id="restoreDefaultsBtn" class="w-full mt-2 rounded-xl bg-slate-500/15 hover:bg-slate-500/25 py-1.5 text-xs font-bold active:scale-95">
+        恢复默认物理参数
+      </button>
+    </div>
+  </aside>
+
+  <!-- 底部 iPad 虚拟按键（Mac 上也可点击，支持多点触控） -->
+  <div class="pointer-events-none fixed bottom-5 left-5 right-5 z-20 flex items-end justify-between">
+    <!-- 左侧方向键 -->
+    <div class="pointer-events-auto flex items-center gap-3.5">
+      <button id="btnLeft" class="touch-btn glass-panel" aria-label="向左移动">
+        <span>◀</span>
+      </button>
+      <button id="btnRight" class="touch-btn glass-panel" aria-label="向右移动">
+        <span>▶</span>
+      </button>
+    </div>
+
+    <!-- 右侧动作键 -->
+    <div class="pointer-events-auto flex items-center gap-3.5">
+      <button id="btnRecall" class="touch-btn glass-panel text-sm" style="width:58px;height:58px;" aria-label="回球">
+        <span>🧲</span>
+        <span class="text-[10px] font-bold">回球</span>
+      </button>
+      <button id="btnJump" class="touch-btn glass-panel" style="width:72px;height:72px;" aria-label="跳跃">
+        <span>▲</span>
+        <span class="text-[10px] font-bold">跳跃</span>
+      </button>
+    </div>
+  </div>
+
+  <div id="toastLayer" class="pointer-events-none fixed inset-0 z-40"></div>
+
+  <script>
+    (() => {
+      const PPM = 110; // 1米 ≈ 110像素
+      const canvas = document.getElementById('simCanvas');
+      const ctx = canvas.getContext('2d');
+
+      let W = window.innerWidth;
+      let H = window.innerHeight;
+      let floorY = H - 108;
+
+      const state = {
+        theme: 'day',
+        gravity: 9.8,
+        restitution: 0.76,
+        airDrag: 0.08,
+        wind: 0.0,
+        shotPowerScale: 1.0,
+        moveSpeed: 300,
+        jumpForce: 590,
+        showTrajectory: true,
+        score: 0,
+        streak: 0,
+        soundEnabled: true,
+        scoreCooldown: 0,
+        hitRim: false,
+        hitBoard: false,
+        lastTime: performance.now()
+      };
+
+      // 2D 小人状态
+      const player = {
+        x: 180,
+        y: 0,
+        vx: 0,
+        vy: 0,
+        facing: 1,
+        grounded: true,
+        walkPhase: 0,
+        throwAnim: 0,
+        hasBall: true,
+        touchLeft: false,
+        touchRight: false,
+        keyLeft: false,
+        keyRight: false
+      };
+
+      // 篮球状态
+      const ball = {
+        r: 21,
+        x: 180,
+        y: 0,
+        vx: 0,
+        vy: 0,
+        angle: 0,
+        omega: 0,
+        trail: [],
+        active: false
+      };
+
+      let hoop = null;
+      let netNodes = [];
+      let netLinks = [];
+      let particles = [];
+
+      let aimPointerId = null;
+      let aimStart = { x: 0, y: 0 };
+      let aimCurr = { x: 0, y: 0 };
+
+      // 音效合成
+      let audioCtx = null;
+      function ensureAudio() {
+        if (!state.soundEnabled) return;
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) audioCtx = new AC();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+      }
+      function playBounce(intensity) {
+        if (!state.soundEnabled || !audioCtx || intensity < 0.08) return;
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(140 + intensity * 40, now);
+        osc.frequency.exponentialRampToValueAtTime(50, now + 0.12);
+        g.gain.setValueAtTime(Math.min(0.5, intensity * 0.45), now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+        osc.connect(g).connect(audioCtx.destination);
+        osc.start(now); osc.stop(now + 0.15);
+      }
+      function playRim(intensity) {
+        if (!state.soundEnabled || !audioCtx || intensity < 0.06) return;
+        const now = audioCtx.currentTime;
+        [320, 620].forEach((freq, i) => {
+          const osc = audioCtx.createOscillator();
+          const g = audioCtx.createGain();
+          osc.type = i === 0 ? 'square' : 'triangle';
+          osc.frequency.setValueAtTime(freq, now);
+          g.gain.setValueAtTime(Math.min(0.35, intensity * 0.3) / (i + 1.5), now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+          osc.connect(g).connect(audioCtx.destination);
+          osc.start(now); osc.stop(now + 0.14);
+        });
+      }
+      function playSwish() {
+        if (!state.soundEnabled || !audioCtx) return;
+        const now = audioCtx.currentTime;
+        const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * 0.26, audioCtx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+        const src = audioCtx.createBufferSource();
+        src.buffer = buf;
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(2100, now);
+        filter.frequency.exponentialRampToValueAtTime(850, now + 0.24);
+        const g = audioCtx.createGain();
+        g.gain.setValueAtTime(0.001, now);
+        g.gain.linearRampToValueAtTime(0.3, now + 0.04);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+        src.connect(filter).connect(g).connect(audioCtx.destination);
+        src.start(now);
+      }
+
+      function showToast(text, color = '#d97706') {
+        const el = document.createElement('div');
+        el.className = 'toast-anim fixed left-1/2 top-[24%] text-2xl sm:text-3xl font-extrabold tracking-wide drop-shadow';
+        el.style.color = color;
+        el.textContent = text;
+        document.getElementById('toastLayer').appendChild(el);
+        setTimeout(() => el.remove(), 1550);
+      }
+
+      function spawnSparks(x, y, color, count = 16) {
+        for (let i = 0; i < count; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const s = 90 + Math.random() * 220;
+          particles.push({
+            x, y,
+            vx: Math.cos(a) * s,
+            vy: Math.sin(a) * s - 50,
+            life: 1,
+            color,
+            size: 2.5 + Math.random() * 3
+          });
+        }
+      }
+
+      function setupHoop() {
+        const rimX = W - Math.max(125, W * 0.16);
+        const rimY = Math.max(185, floorY - 265);
+        const rimR = 39;
+        hoop = {
+          rimLeft: { x: rimX - rimR, y: rimY, r: 5.5 },
+          rimRight: { x: rimX + rimR, y: rimY, r: 5.5 },
+          board: { x: rimX + rimR + 14, y: rimY - 76, w: 12, h: 128 },
+          poleX: rimX + rimR + 24,
+          cx: rimX,
+          rimY
+        };
+
+        netNodes = [];
+        netLinks = [];
+        const cols = 6, rows = 5;
+        const topW = rimR * 1.85, botW = rimR * 1.05, netH = 56;
+        for (let r = 0; r < rows; r++) {
+          const t = r / (rows - 1);
+          const rw = topW * (1 - t) + botW * t;
+          for (let c = 0; c < cols; c++) {
+            const u = c / (cols - 1) - 0.5;
+            const x = rimX + u * rw;
+            const y = rimY + 2 + t * netH;
+            netNodes.push({ x, y, ox: x, oy: y, pinned: r === 0 });
+          }
+        }
+        const idx = (r, c) => r * cols + c;
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            if (c < cols - 1) {
+              const a = netNodes[idx(r, c)], b = netNodes[idx(r, c + 1)];
+              netLinks.push({ a, b, len: Math.hypot(b.x - a.x, b.y - a.y) });
+            }
+            if (r < rows - 1) {
+              const a = netNodes[idx(r, c)], b = netNodes[idx(r + 1, c)];
+              netLinks.push({ a, b, len: Math.hypot(b.x - a.x, b.y - a.y) });
+            }
+          }
+        }
+      }
+
+      function getHandPos() {
+        const lift = aimPointerId !== null ? -14 : Math.sin(player.walkPhase) * 2.5;
+        return {
+          x: player.x + player.facing * 20,
+          y: player.y - 54 + lift
+        };
+      }
+
+      function recallBall() {
+        player.hasBall = true;
+        ball.active = false;
+        ball.vx = 0; ball.vy = 0; ball.omega = 0;
+        ball.trail = [];
+        const hand = getHandPos();
+        ball.x = hand.x; ball.y = hand.y;
+      }
+
+      function triggerJump() {
+        if (player.grounded) {
+          player.vy = -state.jumpForce;
+          player.grounded = false;
+        }
+      }
+
+      function resize() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        W = window.innerWidth;
+        H = window.innerHeight;
+        canvas.width = W * dpr;
+        canvas.height = H * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        floorY = H - 108;
+        if (player.y === 0 || player.y > floorY) player.y = floorY;
+        player.x = Math.min(Math.max(45, player.x), W - 45);
+        setupHoop();
+        if (player.hasBall) recallBall();
+      }
+      window.addEventListener('resize', resize);
+
+      // ===== 物理参数面板 UI 联动 =====
+      const paramPanel = document.getElementById('paramPanel');
+      function togglePanel() { paramPanel.classList.toggle('hidden'); }
+      document.getElementById('panelToggleBtn').addEventListener('click', togglePanel);
+      document.getElementById('closePanelBtn').addEventListener('click', () => paramPanel.classList.add('hidden'));
+
+      function updateWindBadge() {
+        const badge = document.getElementById('windBadge');
+        if (state.wind === 0) badge.textContent = '0.0';
+        else badge.textContent = `${Math.abs(state.wind).toFixed(1)} ${state.wind > 0 ? '→' : '←'}`;
+      }
+
+      function bindSlider(id, key, valId, fmt, extra) {
+        const el = document.getElementById(id);
+        const valEl = document.getElementById(valId);
+        el.addEventListener('input', () => {
+          state[key] = parseFloat(el.value);
+          valEl.textContent = fmt(state[key]);
+          if (extra) extra();
+        });
+      }
+
+      bindSlider('slGravity', 'gravity', 'valGravity', v => `${v.toFixed(1)} m/s²`);
+      bindSlider('slBounce', 'restitution', 'valBounce', v => v.toFixed(2));
+      bindSlider('slDrag', 'airDrag', 'valDrag', v => v.toFixed(2));
+      bindSlider('slWind', 'wind', 'valWind', v => `${v.toFixed(1)} m/s²`, updateWindBadge);
+      bindSlider('slPower', 'shotPowerScale', 'valPower', v => `${v.toFixed(2)}x`);
+      bindSlider('slSpeed', 'moveSpeed', 'valSpeed', v => `${Math.round(v)}`);
+      bindSlider('slJump', 'jumpForce', 'valJump', v => `${Math.round(v)}`);
+
+      document.getElementById('chkTrajectory').addEventListener('change', (e) => {
+        state.showTrajectory = e.target.checked;
+      });
+
+      document.querySelectorAll('.preset-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const g = parseFloat(btn.dataset.g);
+          state.gravity = g;
+          document.getElementById('slGravity').value = g;
+          document.getElementById('valGravity').textContent = `${g.toFixed(1)} m/s²`;
+          showToast(`重力已切换：${btn.textContent}`, '#0284c7');
+        });
+      });
+
+      document.getElementById('restoreDefaultsBtn').addEventListener('click', () => {
+        state.gravity = 9.8;
+        state.restitution = 0.76;
+        state.airDrag = 0.08;
+        state.wind = 0.0;
+        state.shotPowerScale = 1.0;
+        state.moveSpeed = 300;
+        state.jumpForce = 590;
+        state.showTrajectory = true;
+
+        document.getElementById('slGravity').value = 9.8;
+        document.getElementById('valGravity').textContent = '9.8 m/s²';
+        document.getElementById('slBounce').value = 0.76;
+        document.getElementById('valBounce').textContent = '0.76';
+        document.getElementById('slDrag').value = 0.08;
+        document.getElementById('valDrag').textContent = '0.08';
+        document.getElementById('slWind').value = 0;
+        document.getElementById('valWind').textContent = '0.0 m/s²';
+        document.getElementById('slPower').value = 1.0;
+        document.getElementById('valPower').textContent = '1.00x';
+        document.getElementById('slSpeed').value = 300;
+        document.getElementById('valSpeed').textContent = '300';
+        document.getElementById('slJump').value = 590;
+        document.getElementById('valJump').textContent = '590';
+        document.getElementById('chkTrajectory').checked = true;
+        updateWindBadge();
+        showToast('已恢复默认物理参数', '#059669');
+      });
+
+      // ===== 主题 / 音效 / 重置 =====
+      function toggleTheme() {
+        state.theme = state.theme === 'day' ? 'night' : 'day';
+        const isDark = state.theme === 'night';
+        document.body.classList.toggle('dark-mode', isDark);
+        document.getElementById('themeBtn').textContent = isDark ? '🌙 夜晚' : '☀️ 白天';
+      }
+      document.getElementById('themeBtn').addEventListener('click', toggleTheme);
+      document.getElementById('soundBtn').addEventListener('click', (e) => {
+        state.soundEnabled = !state.soundEnabled;
+        e.currentTarget.textContent = state.soundEnabled ? '🔊' : '🔇';
+      });
+      document.getElementById('resetBtn').addEventListener('click', () => {
+        state.score = 0; state.streak = 0;
+        document.getElementById('scoreVal').textContent = '0';
+        document.getElementById('streakVal').textContent = '0';
+        player.x = Math.max(120, W * 0.22);
+        player.y = floorY; player.vy = 0; player.grounded = true;
+        recallBall();
+      });
+
+      // ===== iPad 多点触控虚拟按键 =====
+      function bindHoldButton(el, onDown, onUp) {
+        el.addEventListener('pointerdown', (e) => {
+          e.preventDefault(); e.stopPropagation(); ensureAudio();
+          el.classList.add('pressed');
+          el.setPointerCapture(e.pointerId);
+          onDown();
+        });
+        const release = (e) => {
+          e.preventDefault();
+          el.classList.remove('pressed');
+          onUp();
+        };
+        el.addEventListener('pointerup', release);
+        el.addEventListener('pointercancel', release);
+      }
+
+      bindHoldButton(document.getElementById('btnLeft'), () => { player.touchLeft = true; }, () => { player.touchLeft = false; });
+      bindHoldButton(document.getElementById('btnRight'), () => { player.touchRight = true; }, () => { player.touchRight = false; });
+
+      document.getElementById('btnJump').addEventListener('pointerdown', (e) => {
+        e.preventDefault(); e.stopPropagation(); ensureAudio();
+        e.currentTarget.classList.add('pressed');
+        triggerJump();
+      });
+      document.getElementById('btnJump').addEventListener('pointerup', (e) => e.currentTarget.classList.remove('pressed'));
+      document.getElementById('btnJump').addEventListener('pointercancel', (e) => e.currentTarget.classList.remove('pressed'));
+
+      document.getElementById('btnRecall').addEventListener('pointerdown', (e) => {
+        e.preventDefault(); e.stopPropagation(); ensureAudio();
+        recallBall();
+        showToast('已回球', '#0284c7');
+      });
+
+      // ===== Mac 键盘控制 =====
+      window.addEventListener('keydown', (e) => {
+        if (e.target.tagName === 'INPUT') return;
+        const code = e.code;
+        if (code === 'ArrowLeft' || code === 'KeyA') { player.keyLeft = true; document.getElementById('btnLeft').classList.add('pressed'); }
+        if (code === 'ArrowRight' || code === 'KeyD') { player.keyRight = true; document.getElementById('btnRight').classList.add('pressed'); }
+        if (code === 'ArrowUp' || code === 'KeyW' || code === 'Space') {
+          e.preventDefault();
+          ensureAudio();
+          triggerJump();
+          document.getElementById('btnJump').classList.add('pressed');
+        }
+        if (code === 'KeyR') { ensureAudio(); recallBall(); showToast('已回球', '#0284c7'); }
+        if (code === 'KeyT') toggleTheme();
+        if (code === 'KeyP') togglePanel();
+      });
+
+      window.addEventListener('keyup', (e) => {
+        const code = e.code;
+        if (code === 'ArrowLeft' || code === 'KeyA') { player.keyLeft = false; document.getElementById('btnLeft').classList.remove('pressed'); }
+        if (code === 'ArrowRight' || code === 'KeyD') { player.keyRight = false; document.getElementById('btnRight').classList.remove('pressed'); }
+        if (code === 'ArrowUp' || code === 'KeyW' || code === 'Space') {
+          document.getElementById('btnJump').classList.remove('pressed');
+        }
+      });
+
+      // ===== 画布拖拽瞄准投篮（触控与鼠标通用） =====
+      canvas.addEventListener('pointerdown', (e) => {
+        if (aimPointerId !== null) return;
+        ensureAudio();
+        if (!player.hasBall) recallBall();
+        aimPointerId = e.pointerId;
+        canvas.setPointerCapture(e.pointerId);
+        const rect = canvas.getBoundingClientRect();
+        aimStart = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+        aimCurr = { ...aimStart };
+      });
+
+      canvas.addEventListener('pointermove', (e) => {
+        if (e.pointerId !== aimPointerId) return;
+        const rect = canvas.getBoundingClientRect();
+        aimCurr = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+        const dx = aimStart.x - aimCurr.x;
+        if (Math.abs(dx) > 12) player.facing = dx >= 0 ? 1 : -1;
+      });
+
+      function releaseShot(e) {
+        if (e.pointerId !== aimPointerId) return;
+        aimPointerId = null;
+        const dx = aimStart.x - aimCurr.x;
+        const dy = aimStart.y - aimCurr.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < 18) return;
+
+        const power = Math.min(230, dist) * 4.85 * state.shotPowerScale;
+        const angle = Math.atan2(dy, dx);
+        const hand = getHandPos();
+        ball.x = hand.x;
+        ball.y = hand.y;
+        ball.vx = Math.cos(angle) * power + player.vx * 0.25;
+        ball.vy = Math.sin(angle) * power + player.vy * 0.2;
+        ball.omega = player.facing * -8;
+        ball.trail = [];
+        ball.active = true;
+        player.hasBall = false;
+        player.throwAnim = 1;
+        state.hitRim = false;
+        state.hitBoard = false;
+      }
+      canvas.addEventListener('pointerup', releaseShot);
+      canvas.addEventListener('pointercancel', releaseShot);
+
+      // ===== 物理步进 =====
+      function step(dt) {
+        if (state.scoreCooldown > 0) state.scoreCooldown -= dt;
+
+        const moveLeft = player.touchLeft || player.keyLeft;
+        const moveRight = player.touchRight || player.keyRight;
+        let dir = (moveRight ? 1 : 0) - (moveLeft ? 1 : 0);
+        player.vx = dir * state.moveSpeed;
+        if (dir !== 0 && aimPointerId === null) player.facing = dir;
+
+        player.vy += state.gravity * PPM * dt;
+        player.x += player.vx * dt;
+        player.y += player.vy * dt;
+        player.x = Math.max(40, Math.min(W - 40, player.x));
+
+        if (player.y >= floorY) {
+          player.y = floorY;
+          player.vy = 0;
+          player.grounded = true;
+        }
+        if (player.grounded && dir !== 0) player.walkPhase += dt * 13;
+        if (player.throwAnim > 0) player.throwAnim = Math.max(0, player.throwAnim - dt * 3.8);
+
+        if (player.hasBall) {
+          const hand = getHandPos();
+          ball.x = hand.x;
+          ball.y = hand.y;
+        } else if (ball.active) {
+          const subSteps = 5;
+          const h = dt / subSteps;
+          const damping = Math.max(0.2, 1 - state.airDrag);
+          for (let s = 0; s < subSteps; s++) {
+            const prevY = ball.y;
+            ball.vx += state.wind * PPM * 0.18 * h;
+            ball.vy += state.gravity * PPM * h;
+            ball.vx *= Math.pow(damping, h);
+            ball.vy *= Math.pow(damping, h);
+            ball.x += ball.vx * h;
+            ball.y += ball.vy * h;
+            ball.angle += ball.omega * h;
+
+            if (ball.y + ball.r > floorY) {
+              ball.y = floorY - ball.r;
+              const impact = Math.abs(ball.vy);
+              if (impact > 60) playBounce(Math.min(1, impact / 650));
+              ball.vy = -ball.vy * state.restitution;
+              ball.vx *= 0.92;
+              ball.omega = ball.vx / ball.r;
+            }
+            if (ball.x - ball.r < 0) { ball.x = ball.r; ball.vx = Math.abs(ball.vx) * state.restitution; }
+            if (ball.x + ball.r > W) { ball.x = W - ball.r; ball.vx = -Math.abs(ball.vx) * state.restitution; }
+            if (ball.y - ball.r < 0) { ball.y = ball.r; ball.vy = Math.abs(ball.vy) * state.restitution; }
+
+            // 篮板碰撞
+            const bb = hoop.board;
+            const cx = Math.max(bb.x, Math.min(ball.x, bb.x + bb.w));
+            const cy = Math.max(bb.y, Math.min(ball.y, bb.y + bb.h));
+            const dx = ball.x - cx, dy = ball.y - cy, d = Math.hypot(dx, dy);
+            if (d < ball.r && d > 0.001) {
+              const nx = dx / d, ny = dy / d;
+              ball.x += nx * (ball.r - d);
+              ball.y += ny * (ball.r - d);
+              const vn = ball.vx * nx + ball.vy * ny;
+              if (vn < 0) {
+                ball.vx -= (1 + state.restitution) * vn * nx;
+                ball.vy -= (1 + state.restitution) * vn * ny;
+                state.hitBoard = true;
+                playRim(Math.min(1, Math.abs(vn) / 560));
+              }
+            }
+
+            // 篮筐边缘碰撞
+            [hoop.rimLeft, hoop.rimRight].forEach(rim => {
+              const rdx = ball.x - rim.x, rdy = ball.y - rim.y, rd = Math.hypot(rdx, rdy);
+              const minD = ball.r + rim.r;
+              if (rd < minD && rd > 0.001) {
+                const nx = rdx / rd, ny = rdy / rd;
+                ball.x += nx * (minD - rd);
+                ball.y += ny * (minD - rd);
+                const vn = ball.vx * nx + ball.vy * ny;
+                if (vn < 0) {
+                  ball.vx -= (1 + state.restitution * 0.85) * vn * nx;
+                  ball.vy -= (1 + state.restitution * 0.85) * vn * ny;
+                  state.hitRim = true;
+                  playRim(Math.min(1, Math.abs(vn) / 500));
+                }
+              }
+            });
+
+            // 球网推力
+            for (const n of netNodes) {
+              if (n.pinned) continue;
+              const ndx = n.x - ball.x, ndy = n.y - ball.y, nd = Math.hypot(ndx, ndy);
+              if (nd < ball.r + 6 && nd > 0.001) {
+                n.x = ball.x + (ndx / nd) * (ball.r + 6);
+                n.y = ball.y + (ndy / nd) * (ball.r + 6);
+              }
+            }
+
+            // 进球判定
+            if (
+              ball.vy > 0 &&
+              prevY <= hoop.rimY &&
+              ball.y > hoop.rimY &&
+              ball.x > hoop.rimLeft.x + 5 &&
+              ball.x < hoop.rimRight.x - 5 &&
+              state.scoreCooldown <= 0
+            ) {
+              state.scoreCooldown = 0.85;
+              state.streak += 1;
+              state.score += 2 + (state.streak > 1 ? 1 : 0);
+              document.getElementById('scoreVal').textContent = state.score;
+              document.getElementById('streakVal').textContent = state.streak;
+              playSwish();
+              spawnSparks(hoop.cx, hoop.rimY + 12, '#f59e0b', 20);
+              spawnSparks(hoop.cx, hoop.rimY + 12, '#0ea5e9', 14);
+              if (!state.hitRim && !state.hitBoard) showToast('🔥 空心入网！SWISH', '#ea580c');
+              else if (state.hitBoard) showToast('✨ 打板命中！', '#0284c7');
+              else showToast('👏 进球得分！', '#059669');
+            }
+          }
+
+          ball.trail.push({ x: ball.x, y: ball.y });
+          if (ball.trail.length > 24) ball.trail.shift();
+
+          if (Math.hypot(ball.x - player.x, ball.y - (player.y - 36)) < 48 && ball.y > floorY - 70 && Math.abs(ball.vy) < 260) {
+            recallBall();
+          }
+        }
+
+        // Verlet 球网
+        for (const n of netNodes) {
+          if (n.pinned) continue;
+          const vx = (n.x - n.ox) * 0.94, vy = (n.y - n.oy) * 0.94;
+          n.ox = n.x; n.oy = n.y;
+          n.x += vx + state.wind * 0.03;
+          n.y += vy + 0.35;
+        }
+        for (let iter = 0; iter < 3; iter++) {
+          for (const l of netLinks) {
+            const dx = l.b.x - l.a.x, dy = l.b.y - l.a.y, d = Math.hypot(dx, dy) || 1;
+            const diff = (l.len - d) / d;
+            if (!l.a.pinned) { l.a.x -= dx * diff * 0.5; l.a.y -= dy * diff * 0.5; }
+            if (!l.b.pinned) { l.b.x += dx * diff * 0.5; l.b.y += dy * diff * 0.5; }
+          }
+        }
+
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.vy += 420 * dt;
+          p.x += p.vx * dt; p.y += p.vy * dt;
+          p.life -= dt * 1.9;
+          if (p.life <= 0) particles.splice(i, 1);
+        }
+      }
+
+      // ===== 渲染 =====
+      function render() {
+        const isDark = state.theme === 'night';
+        ctx.clearRect(0, 0, W, H);
+
+        const bg = ctx.createRadialGradient(W * 0.45, -100, 40, W * 0.5, H * 0.4, W);
+        if (isDark) { bg.addColorStop(0, '#1e293b'); bg.addColorStop(1, '#0b1120'); }
+        else { bg.addColorStop(0, '#fff7ed'); bg.addColorStop(0.6, '#f3f6fb'); bg.addColorStop(1, '#e2e8f0'); }
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        // 地板
+        const fg = ctx.createLinearGradient(0, floorY, 0, H);
+        if (isDark) { fg.addColorStop(0, '#5c3d2e'); fg.addColorStop(1, '#2b1b12'); }
+        else { fg.addColorStop(0, '#deb887'); fg.addColorStop(1, '#c89d66'); }
+        ctx.fillStyle = fg;
+        ctx.fillRect(0, floorY, W, H - floorY);
+        ctx.strokeStyle = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(120,72,24,0.22)';
+        ctx.lineWidth = 1.5;
+        for (let x = 0; x < W; x += 64) {
+          ctx.beginPath(); ctx.moveTo(x, floorY); ctx.lineTo(x - 18, H); ctx.stroke();
+        }
+        ctx.strokeStyle = isDark ? '#94a3b8' : '#0f172a';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.moveTo(0, floorY); ctx.lineTo(W, floorY); ctx.stroke();
+
+        // 篮筐与球网
+        ctx.fillStyle = isDark ? '#475569' : '#334155';
+        ctx.fillRect(hoop.poleX, hoop.board.y + 40, 12, floorY - (hoop.board.y + 40));
+        ctx.fillStyle = isDark ? 'rgba(226,232,240,0.16)' : 'rgba(255,255,255,0.8)';
+        ctx.strokeStyle = isDark ? '#e2e8f0' : '#0f172a';
+        ctx.lineWidth = 3;
+        ctx.fillRect(hoop.board.x, hoop.board.y, hoop.board.w, hoop.board.h);
+        ctx.strokeRect(hoop.board.x, hoop.board.y, hoop.board.w, hoop.board.h);
+
+        ctx.strokeStyle = isDark ? 'rgba(241,245,249,0.8)' : '#334155';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        for (const l of netLinks) { ctx.moveTo(l.a.x, l.a.y); ctx.lineTo(l.b.x, l.b.y); }
+        ctx.stroke();
+
+        ctx.strokeStyle = '#ea580c';
+        ctx.lineWidth = 6.5; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(hoop.rimLeft.x, hoop.rimLeft.y); ctx.lineTo(hoop.rimRight.x, hoop.rimRight.y); ctx.stroke();
+
+        // 抛物线预览（包含风力、空气阻力、重力）
+        if (aimPointerId !== null && state.showTrajectory) {
+          const dx = aimStart.x - aimCurr.x;
+          const dy = aimStart.y - aimCurr.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist >= 18) {
+            const power = Math.min(230, dist) * 4.85 * state.shotPowerScale;
+            const angle = Math.atan2(dy, dx);
+            const hand = getHandPos();
+            let px = hand.x, py = hand.y;
+            let vx = Math.cos(angle) * power + player.vx * 0.25;
+            let vy = Math.sin(angle) * power + player.vy * 0.2;
+            const dt = 0.04;
+            const damping = Math.max(0.2, 1 - state.airDrag);
+            for (let i = 0; i < 28; i++) {
+              vx += state.wind * PPM * 0.18 * dt;
+              vy += state.gravity * PPM * dt;
+              vx *= Math.pow(damping, dt);
+              vy *= Math.pow(damping, dt);
+              px += vx * dt; py += vy * dt;
+              if (py > floorY) break;
+              ctx.fillStyle = isDark ? `rgba(56,189,248,${1 - i / 28})` : `rgba(2,132,199,${1 - i / 28})`;
+              ctx.beginPath();
+              ctx.arc(px, py, Math.max(2.2, 5.2 - i * 0.12), 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        }
+
+        // 小人阴影
+        ctx.fillStyle = isDark ? 'rgba(0,0,0,0.4)' : 'rgba(15,23,42,0.22)';
+        ctx.beginPath();
+        ctx.ellipse(player.x, floorY + 2, 22, 6, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 小人
+        const moving = player.touchLeft || player.touchRight || player.keyLeft || player.keyRight;
+        const swing = player.grounded && moving ? Math.sin(player.walkPhase) * 14 : (player.grounded ? 0 : 8);
+        ctx.save();
+        ctx.translate(player.x, player.y);
+        ctx.scale(player.facing, 1);
+        ctx.strokeStyle = isDark ? '#e2e8f0' : '#0f172a';
+        ctx.lineWidth = 7; ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-4, -32); ctx.lineTo(-4 + swing, 0);
+        ctx.moveTo(4, -32); ctx.lineTo(4 - swing, 0);
+        ctx.stroke();
+        ctx.fillStyle = '#0284c7';
+        ctx.beginPath(); ctx.roundRect(-13, -60, 26, 30, 8); ctx.fill();
+        ctx.fillStyle = '#ffffff'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('23', 0, -41);
+        ctx.fillStyle = '#f5cba7';
+        ctx.beginPath(); ctx.arc(0, -72, 12, 0, Math.PI * 2); ctx.fill();
+        const armAng = aimPointerId !== null ? -1.05 : (player.throwAnim > 0 ? -1.35 : -0.5);
+        ctx.strokeStyle = '#f5cba7'; ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.moveTo(6, -54);
+        ctx.lineTo(6 + Math.cos(armAng) * 23, -54 + Math.sin(armAng) * 23);
+        ctx.stroke();
+        ctx.restore();
+
+        // 篮球残影
+        if (ball.active) {
+          for (let i = 0; i < ball.trail.length; i++) {
+            const t = ball.trail[i];
+            ctx.fillStyle = '#ea580c';
+            ctx.globalAlpha = (i / ball.trail.length) * 0.28;
+            ctx.beginPath(); ctx.arc(t.x, t.y, ball.r * (0.3 + 0.5 * (i / ball.trail.length)), 0, Math.PI * 2); ctx.fill();
+          }
+          ctx.globalAlpha = 1;
+        }
+
+        // 篮球
+        ctx.save();
+        ctx.translate(ball.x, ball.y);
+        ctx.rotate(ball.angle);
+        ctx.fillStyle = '#ea580c';
+        ctx.strokeStyle = '#1e1b18';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(0, 0, ball.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(-ball.r, 0); ctx.lineTo(ball.r, 0);
+        ctx.moveTo(0, -ball.r); ctx.lineTo(0, ball.r);
+        ctx.stroke();
+        ctx.restore();
+
+        // 粒子
+        for (const p of particles) {
+          ctx.globalAlpha = Math.max(0, p.life);
+          ctx.fillStyle = p.color;
+          ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      function loop(now) {
+        const dt = Math.min(0.035, (now - state.lastTime) / 1000);
+        state.lastTime = now;
+        step(dt);
+        render();
+        requestAnimationFrame(loop);
+      }
+
+      resize();
+      updateWindBadge();
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
