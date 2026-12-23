@@ -1,0 +1,1049 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>周末城市漫游弹珠台 (Weekend Pinball)</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --house: #f59e0b;
+      --sams: #0ea5e9;
+      --school: #10b981;
+      --danger: #ef4444;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 20%, #1e293b 0%, #0b1120 100%);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, "PingFang SC", sans-serif;
+      touch-action: none;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100%;
+      padding: 8px;
+      gap: 8px;
+    }
+
+    .hud {
+      width: 100%;
+      max-width: 520px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 12px;
+      padding: 8px 14px;
+      backdrop-filter: blur(8px);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .stat {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.15;
+    }
+
+    .stat-label {
+      font-size: 11px;
+      color: var(--muted);
+      letter-spacing: 0.04em;
+    }
+
+    .stat-value {
+      font-size: 18px;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    .stat-value.accent { color: var(--accent); }
+    .stat-value.mult { color: #fbbf24; }
+
+    .controls-top {
+      display: flex;
+      gap: 6px;
+    }
+
+    button {
+      background: rgba(51, 65, 85, 0.9);
+      color: #f8fafc;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.08s ease, background 0.15s ease;
+    }
+
+    button:hover { background: rgba(71, 85, 105, 0.95); }
+    button:active { transform: scale(0.95); }
+    button.active {
+      background: rgba(14, 165, 233, 0.35);
+      border-color: var(--accent);
+      color: #e0f2fe;
+    }
+
+    .stage-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex: 1;
+      width: 100%;
+      max-width: 520px;
+      min-height: 0;
+    }
+
+    canvas {
+      display: block;
+      max-width: 100%;
+      max-height: 100%;
+      aspect-ratio: 500 / 780;
+      border-radius: 18px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), 0 0 0 2px rgba(148, 163, 184, 0.22);
+      background: #132035;
+    }
+
+    .touch-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      padding: 12px;
+    }
+
+    .touch-btn {
+      pointer-events: auto;
+      background: rgba(15, 23, 42, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      color: rgba(255, 255, 255, 0.9);
+      border-radius: 14px;
+      padding: 12px 16px;
+      font-size: 13px;
+      font-weight: 700;
+      backdrop-filter: blur(4px);
+    }
+
+    .touch-btn.launch {
+      background: rgba(14, 165, 233, 0.45);
+      border-color: rgba(56, 189, 248, 0.7);
+    }
+
+    .hint-bar {
+      width: 100%;
+      max-width: 520px;
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    .toast {
+      position: absolute;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid rgba(56, 189, 248, 0.6);
+      color: #f8fafc;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      white-space: nowrap;
+      z-index: 10;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(4px);
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="hud">
+      <div class="hud-group">
+        <div class="stat">
+          <span class="stat-label">得分 SCORE</span>
+          <span class="stat-value accent" id="scoreEl">0</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">倍率 MULT</span>
+          <span class="stat-value mult" id="multEl">x1</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">余球 BALLS</span>
+          <span class="stat-value" id="ballsEl">3</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">最高 BEST</span>
+          <span class="stat-value" id="bestEl">0</span>
+        </div>
+      </div>
+      <div class="controls-top">
+        <button id="themeBtn" title="切换主题背景">主题: 昼夜</button>
+        <button id="soundBtn" class="active" title="开关音效 (M)">音效开</button>
+        <button id="restartBtn" title="重新开始 (R)">重开</button>
+      </div>
+    </div>
+
+    <div class="stage-wrap">
+      <canvas id="gameCanvas" width="500" height="780"></canvas>
+      <div id="toast" class="toast">欢迎来到周末城市弹珠台！</div>
+      <div class="touch-overlay">
+        <button id="leftBtn" class="touch-btn">◀ 左挡板 (Z)</button>
+        <button id="launchBtn" class="touch-btn launch">拉杆发射 (空格)</button>
+        <button id="rightBtn" class="touch-btn">右挡板 (/) ▶</button>
+      </div>
+    </div>
+
+    <div class="hint-bar">
+      Mac：<b>Z / ←</b> 左挡板，<b>M / / / →</b> 右挡板，按住 <b>空格</b> 蓄力发射，<b>T</b> 轻推防卡球，<b>R</b> 重开<br />
+      iPad：点击下方按钮或屏幕左右半区控制挡板，按住右下角拉杆按钮蓄力发射
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+      const W = canvas.width;
+      const H = canvas.height;
+
+      const scoreEl = document.getElementById('scoreEl');
+      const multEl = document.getElementById('multEl');
+      const ballsEl = document.getElementById('ballsEl');
+      const bestEl = document.getElementById('bestEl');
+      const toastEl = document.getElementById('toast');
+      const soundBtn = document.getElementById('soundBtn');
+      const restartBtn = document.getElementById('restartBtn');
+      const themeBtn = document.getElementById('themeBtn');
+      const leftBtn = document.getElementById('leftBtn');
+      const rightBtn = document.getElementById('rightBtn');
+      const launchBtn = document.getElementById('launchBtn');
+
+      // --- 音效引擎 (Web Audio API) ---
+      let audioCtx = null;
+      let soundOn = true;
+
+      function ensureAudio() {
+        if (!soundOn) return null;
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) audioCtx = new AC();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+        return audioCtx;
+      }
+
+      function playTone(freq, duration = 0.08, type = 'triangle', gainVal = 0.08, slideTo = null) {
+        const ac = ensureAudio();
+        if (!ac) return;
+        const now = ac.currentTime;
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+        gain.gain.setValueAtTime(gainVal, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+        osc.connect(gain);
+        gain.connect(ac.destination);
+        osc.start(now);
+        osc.stop(now + duration);
+      }
+
+      function playBumperSound(zone) {
+        if (zone === 'house') {
+          playTone(523, 0.09, 'sine', 0.1, 784);
+        } else if (zone === 'sams') {
+          playTone(660, 0.1, 'square', 0.06, 990);
+        } else if (zone === 'school') {
+          playTone(440, 0.12, 'triangle', 0.1, 660);
+        } else {
+          playTone(360, 0.06, 'triangle', 0.07, 180);
+        }
+      }
+
+      function playFlipperSound(up) {
+        playTone(up ? 190 : 120, 0.045, 'sawtooth', 0.045, up ? 320 : 80);
+      }
+
+      function playDrainSound() {
+        playTone(220, 0.25, 'sawtooth', 0.08, 70);
+      }
+
+      function playLaunchSound(power) {
+        playTone(120 + power * 180, 0.18, 'triangle', 0.1, 480 + power * 260);
+      }
+
+      // --- 游戏状态 ---
+      const THEMES = [
+        { name: '昼夜', bgTop: '#132035', bgBot: '#0f172a', lane: '#1e293b', rail: '#475569' },
+        { name: '暖阳', bgTop: '#1f2937', bgBot: '#111827', lane: '#273449', rail: '#64748b' },
+        { name: '赛博', bgTop: '#13112b', bgBot: '#09071a', lane: '#1e1b4b', rail: '#4f46e5' }
+      ];
+      let themeIdx = 0;
+
+      let score = 0;
+      let bestScore = Number(localStorage.getItem('weekend_pinball_best') || 0);
+      let multiplier = 1;
+      let ballsLeft = 3;
+      let gameOver = false;
+
+      let toastTimer = null;
+      function showToast(msg, ms = 1600) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove('show'), ms);
+      }
+
+      // 输入状态
+      let leftPressed = false;
+      let rightPressed = false;
+      let launchPressed = false;
+      let plungerPower = 0;
+      let lastNudgeTime = 0;
+
+      // 物理参数
+      const GRAVITY = 560; // px/s^2
+      const BALL_R = 10;
+      const LANE_X = 456; // 右侧发射道中心 X
+      const LANE_WALL_X = 434; // 发射道左隔墙 X
+
+      // 弹珠列表（支持多球狂欢）
+      let balls = [];
+      let particles = [];
+
+      // 场景元素：Bumpers（圆形弹射器）
+      const bumpers = [
+        // 房子区 (左上)
+        { x: 112, y: 205, r: 22, zone: 'house', label: '🏠', name: '温馨小屋', pts: 150, hit: 0, color: '#f59e0b' },
+        { x: 170, y: 152, r: 19, zone: 'house', label: '☀️', name: '阳光屋顶', pts: 120, hit: 0, color: '#fbbf24' },
+        // 山姆店区 (中上)
+        { x: 248, y: 232, r: 26, zone: 'sams', label: '🛒', name: '山姆推车', pts: 200, hit: 0, color: '#0ea5e9' },
+        { x: 208, y: 312, r: 18, zone: 'sams', label: '🍗', name: '烤鸡彩蛋', pts: 250, hit: 0, color: '#38bdf8' },
+        { x: 295, y: 306, r: 18, zone: 'sams', label: '🍰', name: '瑞士卷', pts: 250, hit: 0, color: '#7dd3fc' },
+        // 学校区 (右上)
+        { x: 356, y: 198, r: 23, zone: 'school', label: '🏫', name: '教学楼', pts: 180, hit: 0, color: '#10b981' },
+        { x: 316, y: 142, r: 18, zone: 'school', label: '🔔', name: '下课铃', pts: 150, hit: 0, color: '#34d399' }
+      ];
+
+      // 目标靶 (点亮所有学校目标触发多球狂欢)
+      const targets = [
+        { x: 66, y: 340, r: 10, zone: 'house', lit: false, label: '窗' },
+        { x: 86, y: 382, r: 10, zone: 'house', lit: false, label: '灯' },
+        { x: 388, y: 342, r: 10, zone: 'school', lit: false, label: '语' },
+        { x: 368, y: 384, r: 10, zone: 'school', lit: false, label: '数' },
+        { x: 346, y: 426, r: 10, zone: 'school', lit: false, label: '英' }
+      ];
+
+      // 挡板 (Flippers)
+      const flippers = [
+        {
+          side: 'left',
+          x: 138,
+          y: 676,
+          len: 78,
+          r: 10,
+          restAngle: 0.48,
+          activeAngle: -0.58,
+          angle: 0.48,
+          angVel: 0
+        },
+        {
+          side: 'right',
+          x: 314,
+          y: 676,
+          len: 78,
+          r: 10,
+          restAngle: Math.PI - 0.48,
+          activeAngle: Math.PI + 0.58,
+          angle: Math.PI - 0.48,
+          angVel: 0
+        }
+      ];
+
+      // 静态墙体线段 (x1, y1, x2, y2)
+      const walls = [
+        // 顶部弧形近似折线（左上到发射道右顶）
+        { x1: 24, y1: 165, x2: 46, y2: 100 },
+        { x1: 46, y1: 100, x2: 98, y2: 52 },
+        { x1: 98, y1: 52, x2: 185, y2: 26 },
+        { x1: 185, y1: 26, x2: 315, y2: 26 },
+        { x1: 315, y1: 26, x2: 405, y2: 54 },
+        { x1: 405, y1: 54, x2: 454, y2: 98 },
+        { x1: 454, y1: 98, x2: 478, y2: 168 },
+        // 左外墙
+        { x1: 24, y1: 165, x2: 24, y2: 575 },
+        // 右外墙（发射道外侧）
+        { x1: 478, y1: 168, x2: 478, y2: 750 },
+        // 发射道底部
+        { x1: LANE_WALL_X, y1: 750, x2: 478, y2: 750 },
+        // 发射道内隔墙（顶部留出出口，球出来后尽量不掉回）
+        { x1: LANE_WALL_X, y1: 180, x2: LANE_WALL_X, y2: 750 },
+        // 左右导轨（引导球滚向挡板）
+        { x1: 24, y1: 575, x2: 138, y2: 676 },
+        { x1: LANE_WALL_X, y1: 575, x2: 314, y2: 676 },
+        // 左右内侧弹性护栏 (Slingshots 简化三角形底边)
+        { x1: 78, y1: 475, x2: 122, y2: 565, bounce: 1.35, color: '#38bdf8' },
+        { x1: 374, y1: 475, x2: 330, y2: 565, bounce: 1.35, color: '#38bdf8' }
+      ];
+
+      function spawnBallInLane(isExtra = false) {
+        balls.push({
+          x: isExtra ? 226 : LANE_X,
+          y: isExtra ? 92 : 728,
+          vx: isExtra ? (Math.random() - 0.5) * 180 : 0,
+          vy: isExtra ? 120 : 0,
+          r: BALL_R,
+          inLane: !isExtra,
+          trail: []
+        });
+      }
+
+      function addScore(base, zone, x, y) {
+        const gained = Math.round(base * multiplier);
+        score += gained;
+        if (score > bestScore) {
+          bestScore = score;
+          localStorage.setItem('weekend_pinball_best', String(bestScore));
+        }
+        updateHUD();
+        // 粒子效果
+        const color = zone === 'house' ? '#f59e0b' : zone === 'sams' ? '#38bdf8' : zone === 'school' ? '#10b981' : '#e2e8f0';
+        for (let i = 0; i < 10; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const spd = 40 + Math.random() * 140;
+          particles.push({
+            x, y,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            life: 0.35 + Math.random() * 0.2,
+            maxLife: 0.55,
+            color,
+            txt: i === 0 ? `+${gained}` : null
+          });
+        }
+      }
+
+      function updateHUD() {
+        scoreEl.textContent = score.toLocaleString();
+        multEl.textContent = `x${multiplier}`;
+        ballsEl.textContent = ballsLeft;
+        bestEl.textContent = bestScore.toLocaleString();
+      }
+
+      function resetGame() {
+        score = 0;
+        multiplier = 1;
+        ballsLeft = 3;
+        gameOver = false;
+        balls = [];
+        particles = [];
+        plungerPower = 0;
+        targets.forEach(t => (t.lit = false));
+        bumpers.forEach(b => (b.hit = 0));
+        spawnBallInLane(false);
+        updateHUD();
+        showToast('新局开始！按住空格蓄力发射');
+      }
+
+      // 物理：点到线段最近点
+      function closestPointOnSegment(px, py, x1, y1, x2, y2) {
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const lenSq = dx * dx + dy * dy;
+        if (lenSq === 0) return { x: x1, y: y1, t: 0 };
+        let t = ((px - x1) * dx + (py - y1) * dy) / lenSq;
+        t = Math.max(0, Math.min(1, t));
+        return { x: x1 + t * dx, y: y1 + t * dy, t };
+      }
+
+      function stepPhysics(dt) {
+        // 更新挡板角度与角速度
+        for (const f of flippers) {
+          const prev = f.angle;
+          const target = f.side === 'left'
+            ? (leftPressed ? f.activeAngle : f.restAngle)
+            : (rightPressed ? f.activeAngle : f.restAngle);
+          const speed = (f.side === 'left' ? leftPressed : rightPressed) ? 20 : 12;
+          const diff = target - f.angle;
+          const maxStep = speed * dt;
+          if (Math.abs(diff) <= maxStep) f.angle = target;
+          else f.angle += Math.sign(diff) * maxStep;
+          f.angVel = (f.angle - prev) / Math.max(dt, 0.0001);
+        }
+
+        // 更新 Bumper 动画
+        for (const b of bumpers) {
+          if (b.hit > 0) b.hit = Math.max(0, b.hit - dt * 5);
+        }
+
+        // 弹簧拉杆蓄力
+        if (launchPressed) {
+          plungerPower = Math.min(1, plungerPower + dt * 1.4);
+        } else if (plungerPower > 0) {
+          // 释放发射
+          const shotBalls = balls.filter(b => b.x > LANE_WALL_X && b.y > 670);
+          if (shotBalls.length > 0) {
+            const v = 640 + plungerPower * 540;
+            for (const b of shotBalls) {
+              b.vy = -v;
+              b.vx = (Math.random() - 0.5) * 18;
+            }
+            playLaunchSound(plungerPower);
+          }
+          plungerPower = 0;
+        }
+
+        // 子步积分防止穿模
+        const subSteps = 6;
+        const sdt = dt / subSteps;
+
+        for (let s = 0; s < subSteps; s++) {
+          for (const b of balls) {
+            b.vy += GRAVITY * sdt;
+            b.x += b.vx * sdt;
+            b.y += b.vy * sdt;
+
+            // 单向出口门（发射道顶部出来的球不再轻易掉回去）
+            if (b.x < LANE_WALL_X - 8) b.inLane = false;
+            if (!b.inLane && b.x > LANE_WALL_X - b.r && b.x < LANE_WALL_X + 6 && b.y < 182 && b.y > 60 && b.vx > 0) {
+              b.x = LANE_WALL_X - b.r;
+              b.vx = -Math.abs(b.vx) * 0.72;
+            }
+
+            // 限速
+            const spd = Math.hypot(b.vx, b.vy);
+            const maxSpd = 1280;
+            if (spd > maxSpd) {
+              b.vx = (b.vx / spd) * maxSpd;
+              b.vy = (b.vy / spd) * maxSpd;
+            }
+
+            // 墙体碰撞
+            for (const w of walls) {
+              const cp = closestPointOnSegment(b.x, b.y, w.x1, w.y1, w.x2, w.y2);
+              const dx = b.x - cp.x;
+              const dy = b.y - cp.y;
+              const dist = Math.hypot(dx, dy);
+              if (dist < b.r && dist > 0.0001) {
+                const nx = dx / dist;
+                const ny = dy / dist;
+                b.x = cp.x + nx * b.r;
+                b.y = cp.y + ny * b.r;
+                const vn = b.vx * nx + b.vy * ny;
+                if (vn < 0) {
+                  const e = w.bounce || 0.72;
+                  b.vx -= (1 + e) * vn * nx;
+                  b.vy -= (1 + e) * vn * ny;
+                  if (w.bounce && s === 0) {
+                    addScore(60, 'sams', cp.x, cp.y);
+                    playBumperSound('sams');
+                  }
+                }
+              }
+            }
+
+            // Bumper 碰撞
+            for (const bmp of bumpers) {
+              const dx = b.x - bmp.x;
+              const dy = b.y - bmp.y;
+              const dist = Math.hypot(dx, dy);
+              const minD = b.r + bmp.r;
+              if (dist < minD && dist > 0.0001) {
+                const nx = dx / dist;
+                const ny = dy / dist;
+                b.x = bmp.x + nx * minD;
+                b.y = bmp.y + ny * minD;
+                const boost = 430;
+                b.vx = nx * boost + b.vx * 0.28;
+                b.vy = ny * boost + b.vy * 0.28;
+                if (bmp.hit < 0.65) {
+                  bmp.hit = 1;
+                  addScore(bmp.pts, bmp.zone, bmp.x, bmp.y);
+                  playBumperSound(bmp.zone);
+                  if (bmp.zone === 'sams' && Math.random() < 0.22) {
+                    multiplier = Math.min(5, multiplier + 1);
+                    showToast(`山姆购物倍率提升至 x${multiplier}！`);
+                    updateHUD();
+                  }
+                }
+              }
+            }
+
+            // 目标靶检测
+            for (const tgt of targets) {
+              const dx = b.x - tgt.x;
+              const dy = b.y - tgt.y;
+              const dist = Math.hypot(dx, dy);
+              if (dist < b.r + tgt.r) {
+                const nx = dx / (dist || 1);
+                const ny = dy / (dist || 1);
+                b.x = tgt.x + nx * (b.r + tgt.r);
+                b.y = tgt.y + ny * (b.r + tgt.r);
+                const vn = b.vx * nx + b.vy * ny;
+                if (vn < 0) {
+                  b.vx -= 1.8 * vn * nx;
+                  b.vy -= 1.8 * vn * ny;
+                }
+                if (!tgt.lit) {
+                  tgt.lit = true;
+                  addScore(300, tgt.zone, tgt.x, tgt.y);
+                  playTone(740, 0.14, 'sine', 0.1, 1080);
+                  const allSchool = targets.filter(t => t.zone === 'school').every(t => t.lit);
+                  if (allSchool && balls.length < 3) {
+                    targets.filter(t => t.zone === 'school').forEach(t => (t.lit = false));
+                    spawnBallInLane(true);
+                    showToast('🏫 放学多球狂欢！+1 颗额外弹珠');
+                    playTone(523, 0.15, 'triangle', 0.12, 1046);
+                  }
+                }
+              }
+            }
+
+            // 挡板碰撞
+            for (const f of flippers) {
+              const ex = f.x + Math.cos(f.angle) * f.len;
+              const ey = f.y + Math.sin(f.angle) * f.len;
+              const cp = closestPointOnSegment(b.x, b.y, f.x, f.y, ex, ey);
+              const dx = b.x - cp.x;
+              const dy = b.y - cp.y;
+              const dist = Math.hypot(dx, dy);
+              const minD = b.r + f.r;
+              if (dist < minD && dist > 0.0001) {
+                const nx = dx / dist;
+                const ny = dy / dist;
+                b.x = cp.x + nx * minD;
+                b.y = cp.y + ny * minD;
+
+                // 计算接触点切线速度 (v = omega x r)
+                const rx = cp.x - f.x;
+                const ry = cp.y - f.y;
+                const fvx = -f.angVel * ry;
+                const fvy = f.angVel * rx;
+
+                const rvx = b.vx - fvx;
+                const rvy = b.vy - fvy;
+                const vn = rvx * nx + rvy * ny;
+                if (vn < 0) {
+                  const e = 0.65;
+                  b.vx -= (1 + e) * vn * nx;
+                  b.vy -= (1 + e) * vn * ny;
+                  b.vx += fvx * 0.45;
+                  b.vy += fvy * 0.45;
+                }
+              }
+            }
+          }
+
+          // 多球之间碰撞
+          for (let i = 0; i < balls.length; i++) {
+            for (let j = i + 1; j < balls.length; j++) {
+              const a = balls[i];
+              const b = balls[j];
+              const dx = b.x - a.x;
+              const dy = b.y - a.y;
+              const dist = Math.hypot(dx, dy);
+              const minD = a.r + b.r;
+              if (dist < minD && dist > 0.0001) {
+                const nx = dx / dist;
+                const ny = dy / dist;
+                const overlap = (minD - dist) * 0.5;
+                a.x -= nx * overlap;
+                a.y -= ny * overlap;
+                b.x += nx * overlap;
+                b.y += ny * overlap;
+                const dvx = b.vx - a.vx;
+                const dvy = b.vy - a.vy;
+                const vn = dvx * nx + dvy * ny;
+                if (vn < 0) {
+                  const imp = -0.92 * vn;
+                  a.vx -= imp * nx;
+                  a.vy -= imp * ny;
+                  b.vx += imp * nx;
+                  b.vy += imp * ny;
+                }
+              }
+            }
+          }
+        }
+
+        // 记录尾迹并处理漏球
+        for (let i = balls.length - 1; i >= 0; i--) {
+          const b = balls[i];
+          b.trail.push({ x: b.x, y: b.y });
+          if (b.trail.length > 8) b.trail.shift();
+
+          if (b.y > H + 30) {
+            balls.splice(i, 1);
+            if (balls.length === 0) {
+              playDrainSound();
+              ballsLeft--;
+              multiplier = 1;
+              if (ballsLeft <= 0) {
+                gameOver = true;
+                updateHUD();
+                showToast(`游戏结束！最终得分 ${score.toLocaleString()}，按 R 重开`, 4000);
+              } else {
+                spawnBallInLane(false);
+                updateHUD();
+                showToast(`还剩 ${ballsLeft} 颗球，按住空格发射`);
+              }
+            }
+          }
+        }
+
+        // 更新粒子
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.life -= dt;
+          if (p.life <= 0) particles.splice(i, 1);
+        }
+      }
+
+      // --- 渲染 ---
+      function draw() {
+        const theme = THEMES[themeIdx];
+        const grad = ctx.createLinearGradient(0, 0, 0, H);
+        grad.addColorStop(0, theme.bgTop);
+        grad.addColorStop(1, theme.bgBot);
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, W, H);
+
+        // 三大生活场景分区背景装饰
+        // 房子区
+        ctx.save();
+        ctx.fillStyle = 'rgba(245, 158, 11, 0.08)';
+        ctx.beginPath();
+        ctx.arc(135, 185, 86, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(251, 191, 36, 0.45)';
+        ctx.font = 'bold 12px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('温馨小屋', 135, 108);
+
+        // 山姆店区
+        ctx.fillStyle = 'rgba(14, 165, 233, 0.08)';
+        ctx.beginPath();
+        ctx.arc(250, 275, 92, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.5)';
+        ctx.fillText("SAM'S CLUB 山姆", 250, 196);
+
+        // 学校区
+        ctx.fillStyle = 'rgba(16, 185, 129, 0.08)';
+        ctx.beginPath();
+        ctx.arc(348, 185, 76, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(52, 211, 153, 0.5)';
+        ctx.fillText('学校操场', 348, 112);
+        ctx.restore();
+
+        // 发射道背景
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.55)';
+        ctx.fillRect(LANE_WALL_X, 175, 44, 575);
+
+        // 墙体绘制
+        ctx.lineCap = 'round';
+        for (const w of walls) {
+          ctx.strokeStyle = w.color || theme.rail;
+          ctx.lineWidth = w.bounce ? 7 : 6;
+          ctx.beginPath();
+          ctx.moveTo(w.x1, w.y1);
+          ctx.lineTo(w.x2, w.y2);
+          ctx.stroke();
+        }
+
+        // 目标靶
+        for (const tgt of targets) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(tgt.x, tgt.y, tgt.r, 0, Math.PI * 2);
+          ctx.fillStyle = tgt.lit
+            ? (tgt.zone === 'school' ? '#10b981' : '#f59e0b')
+            : 'rgba(30, 41, 59, 0.9)';
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = tgt.zone === 'school' ? '#34d399' : '#fbbf24';
+          ctx.stroke();
+          ctx.fillStyle = '#fff';
+          ctx.font = 'bold 10px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(tgt.label, tgt.x, tgt.y + 0.5);
+          ctx.restore();
+        }
+
+        // Bumpers 弹射器
+        for (const bmp of bumpers) {
+          const scale = 1 + bmp.hit * 0.22;
+          ctx.save();
+          ctx.translate(bmp.x, bmp.y);
+          ctx.scale(scale, scale);
+
+          if (bmp.hit > 0.1) {
+            ctx.beginPath();
+            ctx.arc(0, 0, bmp.r + 8, 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(255,255,255,${bmp.hit * 0.35})`;
+            ctx.fill();
+          }
+
+          ctx.beginPath();
+          ctx.arc(0, 0, bmp.r, 0, Math.PI * 2);
+          ctx.fillStyle = bmp.color;
+          ctx.fill();
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = '#ffffff';
+          ctx.stroke();
+
+          ctx.font = `${Math.round(bmp.r * 0.95)}px sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(bmp.label, 0, 2);
+          ctx.restore();
+        }
+
+        // 挡板绘制
+        for (const f of flippers) {
+          const ex = f.x + Math.cos(f.angle) * f.len;
+          const ey = f.y + Math.sin(f.angle) * f.len;
+          ctx.save();
+          ctx.strokeStyle = '#e2e8f0';
+          ctx.lineWidth = f.r * 2;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(f.x, f.y);
+          ctx.lineTo(ex, ey);
+          ctx.stroke();
+
+          ctx.strokeStyle = f.side === 'left' ? '#38bdf8' : '#f59e0b';
+          ctx.lineWidth = f.r * 1.1;
+          ctx.beginPath();
+          ctx.moveTo(f.x, f.y);
+          ctx.lineTo(ex, ey);
+          ctx.stroke();
+
+          ctx.fillStyle = '#0f172a';
+          ctx.beginPath();
+          ctx.arc(f.x, f.y, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // 弹簧拉杆
+        const springTop = 740 + plungerPower * 24;
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillRect(LANE_X - 8, springTop, 16, 770 - springTop);
+        ctx.fillStyle = plungerPower > 0.7 ? '#ef4444' : '#38bdf8';
+        ctx.fillRect(LANE_X - 11, springTop - 6, 22, 7);
+
+        // 弹珠尾迹与弹珠
+        for (const b of balls) {
+          for (let i = 0; i < b.trail.length; i++) {
+            const tr = b.trail[i];
+            const alpha = (i + 1) / b.trail.length * 0.25;
+            ctx.fillStyle = `rgba(226, 232, 240, ${alpha})`;
+            ctx.beginPath();
+            ctx.arc(tr.x, tr.y, b.r * (0.45 + 0.55 * (i / b.trail.length)), 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          const bg = ctx.createRadialGradient(b.x - 3, b.y - 3, 2, b.x, b.y, b.r);
+          bg.addColorStop(0, '#ffffff');
+          bg.addColorStop(0.6, '#cbd5e1');
+          bg.addColorStop(1, '#475569');
+          ctx.fillStyle = bg;
+          ctx.beginPath();
+          ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // 粒子与飘字
+        for (const p of particles) {
+          const a = Math.max(0, p.life / p.maxLife);
+          ctx.save();
+          ctx.globalAlpha = a;
+          if (p.txt) {
+            ctx.fillStyle = '#fef08a';
+            ctx.font = 'bold 14px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(p.txt, p.x, p.y);
+          } else {
+            ctx.fillStyle = p.color;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        // 游戏结束遮罩
+        if (gameOver) {
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+          ctx.fillRect(0, 0, W, H);
+          ctx.fillStyle = '#fff';
+          ctx.font = 'bold 34px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('GAME OVER', W / 2, H / 2 - 20);
+          ctx.font = '18px sans-serif';
+          ctx.fillStyle = '#38bdf8';
+          ctx.fillText(`最终得分：${score.toLocaleString()}`, W / 2, H / 2 + 20);
+          ctx.font = '14px sans-serif';
+          ctx.fillStyle = '#cbd5e1';
+          ctx.fillText('按 R 或点击右上角「重开」再来一局', W / 2, H / 2 + 54);
+        }
+      }
+
+      // --- 主循环 ---
+      let lastTime = performance.now();
+      function loop(now) {
+        const dt = Math.min(0.033, (now - lastTime) / 1000);
+        lastTime = now;
+        if (!gameOver) stepPhysics(dt);
+        draw();
+        requestAnimationFrame(loop);
+      }
+
+      // --- 键鼠与触控绑定 ---
+      function setLeft(state) {
+        if (state && !leftPressed) playFlipperSound(true);
+        leftPressed = state;
+      }
+
+      function setRight(state) {
+        if (state && !rightPressed) playFlipperSound(true);
+        rightPressed = state;
+      }
+
+      function nudge() {
+        const now = performance.now();
+        if (now - lastNudgeTime < 450) return;
+        lastNudgeTime = now;
+        for (const b of balls) {
+          b.vx += (Math.random() - 0.5) * 140;
+          b.vy -= 90;
+        }
+        playTone(110, 0.08, 'square', 0.06, 60);
+        showToast('轻推台面！');
+      }
+
+      window.addEventListener('keydown', (e) => {
+        if (e.repeat) return;
+        ensureAudio();
+        const k = e.key.toLowerCase();
+        if (k === 'z' || e.key === 'ArrowLeft') setLeft(true);
+        if (k === '/' || k === 'm' || e.key === 'ArrowRight') {
+          if (k === 'm') {
+            soundOn = !soundOn;
+            soundBtn.textContent = soundOn ? '音效开' : '静音';
+            soundBtn.classList.toggle('active', soundOn);
+          } else {
+            setRight(true);
+          }
+        }
+        if (e.code === 'Space') {
+          e.preventDefault();
+          launchPressed = true;
+        }
+        if (k === 'r') resetGame();
+        if (k === 't') nudge();
+      });
+
+      window.addEventListener('keyup', (e) => {
+        const k = e.key.toLowerCase();
+        if (k === 'z' || e.key === 'ArrowLeft') setLeft(false);
+        if (k === '/' || e.key === 'ArrowRight') setRight(false);
+        if (e.code === 'Space') launchPressed = false;
+      });
+
+      function bindHold(el, onDown, onUp) {
+        el.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          ensureAudio();
+          onDown();
+        });
+        el.addEventListener('pointerup', (e) => {
+          e.preventDefault();
+          onUp();
+        });
+        el.addEventListener('pointercancel', onUp);
+        el.addEventListener('pointerleave', onUp);
+      }
+
+      bindHold(leftBtn, () => setLeft(true), () => setLeft(false));
+      bindHold(rightBtn, () => setRight(true), () => setRight(false));
+      bindHold(launchBtn, () => { launchPressed = true; }, () => { launchPressed = false; });
+
+      canvas.addEventListener('pointerdown', (e) => {
+        ensureAudio();
+        const rect = canvas.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        if (x < rect.width / 2) setLeft(true);
+        else setRight(true);
+      });
+      canvas.addEventListener('pointerup', () => { setLeft(false); setRight(false); });
+      canvas.addEventListener('pointercancel', () => { setLeft(false); setRight(false); });
+
+      soundBtn.addEventListener('click', () => {
+        soundOn = !soundOn;
+        soundBtn.textContent = soundOn ? '音效开' : '静音';
+        soundBtn.classList.toggle('active', soundOn);
+        if (soundOn) ensureAudio();
+      });
+
+      themeBtn.addEventListener('click', () => {
+        themeIdx = (themeIdx + 1) % THEMES.length;
+        themeBtn.textContent = `主题: ${THEMES[themeIdx].name}`;
+      });
+
+      restartBtn.addEventListener('click', resetGame);
+
+      resetGame();
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
