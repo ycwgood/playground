@@ -1,0 +1,1563 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>铁血领主：城堡争霸</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #1f2a1d;
+      font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Inter", system-ui, sans-serif;
+      touch-action: none;
+    }
+    .parchment-panel {
+      background: linear-gradient(180deg, rgba(48, 38, 28, 0.94) 0%, rgba(32, 24, 18, 0.96) 100%);
+      border: 1.5px solid rgba(212, 175, 55, 0.55);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 232, 170, 0.2);
+    }
+    .unit-card {
+      transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+      background: linear-gradient(180deg, #3c3024 0%, #261e16 100%);
+      border: 2px solid #6d5539;
+    }
+    .unit-card:active {
+      transform: scale(0.95);
+    }
+    .unit-card.selected {
+      border-color: #f6c945;
+      background: linear-gradient(180deg, #564126 0%, #342616 100%);
+      box-shadow: 0 0 18px rgba(246, 201, 69, 0.45), inset 0 1px 0 rgba(255, 240, 190, 0.4);
+      transform: translateY(-2px);
+    }
+    .unit-card.disabled {
+      opacity: 0.52;
+      filter: grayscale(0.35);
+    }
+    .btn-medieval {
+      background: linear-gradient(180deg, #5e472d 0%, #3d2c1b 100%);
+      border: 1.5px solid #c9a24b;
+      color: #f7e6bd;
+      box-shadow: 0 3px 8px rgba(0,0,0,0.35);
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+    .btn-medieval:hover {
+      filter: brightness(1.12);
+    }
+    .btn-medieval:active {
+      transform: scale(0.95);
+    }
+    .btn-primary {
+      background: linear-gradient(180deg, #d99f2c 0%, #a46e15 100%);
+      border: 2px solid #ffe08a;
+      color: #211508;
+      font-weight: 800;
+      box-shadow: 0 6px 20px rgba(217, 159, 44, 0.4);
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+  </style>
+</head>
+<body class="flex flex-col h-screen w-screen overflow-hidden">
+
+  <!-- 顶部 HUD 栏 -->
+  <header class="parchment-panel z-20 flex flex-wrap items-center justify-between gap-2 px-3 py-2 sm:px-5 text-amber-50 shrink-0">
+    <!-- 左侧：玩家与敌方大本营血量概览 -->
+    <div class="flex items-center gap-3 sm:gap-5">
+      <div class="flex items-center gap-2">
+        <span class="inline-flex h-7 w-7 items-center justify-center rounded-full bg-blue-600/90 border border-blue-300 text-xs font-bold shadow">蓝</span>
+        <div class="w-20 sm:w-28">
+          <div class="flex justify-between text-[11px] leading-tight text-blue-200 font-semibold">
+            <span>我方主城</span>
+            <span id="hudPlayerHpText">1000</span>
+          </div>
+          <div class="h-2.5 w-full rounded-full bg-stone-900 border border-blue-400/50 overflow-hidden mt-0.5">
+            <div id="hudPlayerHpBar" class="h-full bg-gradient-to-r from-blue-600 to-sky-400 transition-all duration-150" style="width:100%"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <span class="inline-flex h-7 w-7 items-center justify-center rounded-full bg-red-600/90 border border-red-300 text-xs font-bold shadow">红</span>
+        <div class="w-20 sm:w-28">
+          <div class="flex justify-between text-[11px] leading-tight text-red-200 font-semibold">
+            <span>敌方主城</span>
+            <span id="hudAiHpText">1000</span>
+          </div>
+          <div class="h-2.5 w-full rounded-full bg-stone-900 border border-red-400/50 overflow-hidden mt-0.5">
+            <div id="hudAiHpBar" class="h-full bg-gradient-to-r from-red-700 to-rose-400 transition-all duration-150" style="width:100%"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 中间：经费与时间 -->
+    <div class="flex items-center gap-3 sm:gap-5">
+      <div class="flex items-center gap-1.5 rounded-full bg-stone-900/80 border border-amber-400/50 px-3 py-1">
+        <span class="text-base leading-none">🪙</span>
+        <span id="hudGold" class="text-amber-300 font-extrabold text-sm sm:text-base tabular-nums">120</span>
+        <span id="hudIncome" class="text-emerald-300 text-[11px] sm:text-xs font-semibold">(+12/秒)</span>
+      </div>
+      <div class="hidden sm:flex items-center gap-1.5 rounded-full bg-stone-900/80 border border-stone-600/70 px-3 py-1 text-amber-100 text-xs font-semibold tabular-nums">
+        <span>⏱</span>
+        <span id="hudTimer">00:00</span>
+      </div>
+    </div>
+
+    <!-- 右侧：难度、音效、暂停、重开 -->
+    <div class="flex items-center gap-1.5 sm:gap-2">
+      <button id="btnDifficulty" class="btn-medieval rounded-lg px-2.5 py-1.5 text-xs font-semibold" title="切换AI难度">
+        难度: 普通
+      </button>
+      <button id="btnSound" class="btn-medieval rounded-lg px-2.5 py-1.5 text-xs font-semibold" title="开关音效">
+        🔊
+      </button>
+      <button id="btnPause" class="btn-medieval rounded-lg px-2.5 py-1.5 text-xs font-semibold" title="暂停/继续">
+        暂停
+      </button>
+      <button id="btnRestart" class="btn-medieval rounded-lg px-2.5 py-1.5 text-xs font-semibold" title="重新开始">
+        重开
+      </button>
+    </div>
+  </header>
+
+  <!-- 游戏主画布区域 -->
+  <main id="canvasContainer" class="relative flex-1 w-full overflow-hidden">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- 顶部轻提示 -->
+    <div id="toastTip" class="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 rounded-full bg-stone-950/75 border border-amber-400/40 px-4 py-1 text-xs sm:text-sm text-amber-100 shadow-lg transition-opacity duration-300 whitespace-nowrap">
+      点击或拖拽蓝色城堡 → 相邻城池即可派兵（快捷键 1-4 选兵种）
+    </div>
+
+    <!-- 开始/标题遮罩层 -->
+    <div id="startOverlay" class="absolute inset-0 z-30 flex items-center justify-center bg-black/55 backdrop-blur-[2px] p-4">
+      <div class="parchment-panel max-w-md w-full rounded-2xl p-6 sm:p-7 text-center text-amber-50">
+        <div class="text-4xl mb-2">🏰⚔️</div>
+        <h1 class="text-2xl sm:text-3xl font-extrabold tracking-wide text-amber-300 drop-shadow">
+          铁血领主：城堡争霸
+        </h1>
+        <p class="mt-2 text-xs sm:text-sm text-amber-100/85 leading-relaxed">
+          红蓝两军在中世纪版图上争夺要塞。左下角<span class="text-sky-300 font-bold">蓝色大本营</span>归你指挥，右上角<span class="text-rose-300 font-bold">红色大本营</span>由AI驻守。<br />
+          点击或拖拽己方城堡至相邻城池派兵，占领中央主城获取高额经费，摧毁敌方大本营即可获胜！
+        </p>
+
+        <div class="mt-4 grid grid-cols-3 gap-2 text-xs">
+          <button data-diff="easy" class="diff-pick btn-medieval rounded-xl py-2 font-semibold">简单</button>
+          <button data-diff="normal" class="diff-pick btn-medieval rounded-xl py-2 font-semibold ring-2 ring-amber-300">普通</button>
+          <button data-diff="hard" class="diff-pick btn-medieval rounded-xl py-2 font-semibold">困难</button>
+        </div>
+
+        <button id="btnStartGame" class="btn-primary mt-5 w-full rounded-xl py-3 text-base sm:text-lg tracking-wider transition hover:brightness-110 active:scale-95">
+          开始征战
+        </button>
+
+        <div class="mt-3 text-[11px] text-amber-200/70">
+          支持 iPad 触控拖拽 · 支持 Mac 鼠标与键盘 1/2/3/4 快捷选兵
+        </div>
+      </div>
+    </div>
+
+    <!-- 胜负结算遮罩层 -->
+    <div id="endOverlay" class="hidden absolute inset-0 z-30 flex items-center justify-center bg-black/60 backdrop-blur-[2px] p-4">
+      <div class="parchment-panel max-w-sm w-full rounded-2xl p-6 text-center text-amber-50">
+        <div id="endIcon" class="text-5xl mb-2">👑</div>
+        <h2 id="endTitle" class="text-2xl sm:text-3xl font-extrabold text-amber-300">大获全胜！</h2>
+        <p id="endDesc" class="mt-2 text-sm text-amber-100/90">你成功攻破了敌方大本营，一统版图！</p>
+        <div class="mt-4 rounded-xl bg-stone-900/75 border border-amber-500/30 p-3 text-xs text-amber-100/85 space-y-1">
+          <div class="flex justify-between"><span>战斗耗时</span><span id="statTime" class="font-bold text-amber-300">00:00</span></div>
+          <div class="flex justify-between"><span>派出兵力</span><span id="statSpawned" class="font-bold text-sky-300">0</span></div>
+          <div class="flex justify-between"><span>夺取城池</span><span id="statCaptured" class="font-bold text-emerald-300">0</span></div>
+        </div>
+        <button id="btnPlayAgain" class="btn-primary mt-5 w-full rounded-xl py-3 text-base tracking-wider transition hover:brightness-110 active:scale-95">
+          再来一局
+        </button>
+      </div>
+    </div>
+  </main>
+
+  <!-- 底部兵种选择栏 -->
+  <footer class="parchment-panel z-20 shrink-0 px-2 py-2 sm:px-4 sm:py-2.5">
+    <div class="mx-auto max-w-4xl grid grid-cols-4 gap-2 sm:gap-3">
+      <!-- 兵种 1：步兵 -->
+      <button class="unit-card selected rounded-xl px-2 py-1.5 sm:px-3 sm:py-2 flex flex-col sm:flex-row items-center sm:gap-2.5 text-left" data-unit="infantry">
+        <div class="text-2xl sm:text-3xl leading-none shrink-0">🛡️</div>
+        <div class="w-full text-center sm:text-left">
+          <div class="flex items-center justify-center sm:justify-between gap-1">
+            <span class="text-amber-50 font-bold text-xs sm:text-sm">步兵</span>
+            <span class="hidden sm:inline text-[10px] text-amber-200/70 bg-stone-900/80 px-1.5 rounded">1</span>
+          </div>
+          <div class="text-amber-300 font-extrabold text-xs sm:text-sm">🪙 20</div>
+          <div class="hidden sm:block text-[10px] text-amber-100/70 leading-tight">均衡占城 · 快速出兵</div>
+        </div>
+      </button>
+
+      <!-- 兵种 2：弓箭手 -->
+      <button class="unit-card rounded-xl px-2 py-1.5 sm:px-3 sm:py-2 flex flex-col sm:flex-row items-center sm:gap-2.5 text-left" data-unit="archer">
+        <div class="text-2xl sm:text-3xl leading-none shrink-0">🏹</div>
+        <div class="w-full text-center sm:text-left">
+          <div class="flex items-center justify-center sm:justify-between gap-1">
+            <span class="text-amber-50 font-bold text-xs sm:text-sm">弓箭手</span>
+            <span class="hidden sm:inline text-[10px] text-amber-200/70 bg-stone-900/80 px-1.5 rounded">2</span>
+          </div>
+          <div class="text-amber-300 font-extrabold text-xs sm:text-sm">🪙 35</div>
+          <div class="hidden sm:block text-[10px] text-amber-100/70 leading-tight">远程齐射 · 守城利器</div>
+        </div>
+      </button>
+
+      <!-- 兵种 3：重甲骑士 -->
+      <button class="unit-card rounded-xl px-2 py-1.5 sm:px-3 sm:py-2 flex flex-col sm:flex-row items-center sm:gap-2.5 text-left" data-unit="knight">
+        <div class="text-2xl sm:text-3xl leading-none shrink-0">🐎</div>
+        <div class="w-full text-center sm:text-left">
+          <div class="flex items-center justify-center sm:justify-between gap-1">
+            <span class="text-amber-50 font-bold text-xs sm:text-sm">骑士</span>
+            <span class="hidden sm:inline text-[10px] text-amber-200/70 bg-stone-900/80 px-1.5 rounded">3</span>
+          </div>
+          <div class="text-amber-300 font-extrabold text-xs sm:text-sm">🪙 65</div>
+          <div class="hidden sm:block text-[10px] text-amber-100/70 leading-tight">高速冲锋 · 高血厚甲</div>
+        </div>
+      </button>
+
+      <!-- 兵种 4：攻城车 -->
+      <button class="unit-card rounded-xl px-2 py-1.5 sm:px-3 sm:py-2 flex flex-col sm:flex-row items-center sm:gap-2.5 text-left" data-unit="catapult">
+        <div class="text-2xl sm:text-3xl leading-none shrink-0">🔥</div>
+        <div class="w-full text-center sm:text-left">
+          <div class="flex items-center justify-center sm:justify-between gap-1">
+            <span class="text-amber-50 font-bold text-xs sm:text-sm">攻城车</span>
+            <span class="hidden sm:inline text-[10px] text-amber-200/70 bg-stone-900/80 px-1.5 rounded">4</span>
+          </div>
+          <div class="text-amber-300 font-extrabold text-xs sm:text-sm">🪙 100</div>
+          <div class="hidden sm:block text-[10px] text-amber-100/70 leading-tight">巨石轰城 · 破阵核心</div>
+        </div>
+      </button>
+    </div>
+  </footer>
+
+  <script>
+    /**
+     * 铁血领主：城堡争霸
+     * 基于手绘草图忠实还原的中世纪战争区块占领游戏
+     * 逻辑坐标系: 1000 x 650 (自适应等比缩放以完整呈现于 Mac 与 iPad 屏幕)
+     */
+
+    const WORLD_W = 1000;
+    const WORLD_H = 650;
+
+    // 兵种定义
+    const UNIT_TYPES = {
+      infantry: {
+        id: 'infantry',
+        name: '步兵',
+        cost: 20,
+        hp: 65,
+        atk: 15,
+        siegeBonus: 1.0,
+        speed: 68,
+        range: 20,
+        atkCooldown: 0.72,
+        radius: 8,
+        hotkey: '1'
+      },
+      archer: {
+        id: 'archer',
+        name: '弓箭手',
+        cost: 35,
+        hp: 42,
+        atk: 17,
+        siegeBonus: 0.9,
+        speed: 62,
+        range: 105,
+        atkCooldown: 0.95,
+        radius: 7.5,
+        hotkey: '2'
+      },
+      knight: {
+        id: 'knight',
+        name: '重甲骑士',
+        cost: 65,
+        hp: 150,
+        atk: 30,
+        siegeBonus: 1.15,
+        speed: 105,
+        range: 24,
+        atkCooldown: 0.78,
+        radius: 10.5,
+        hotkey: '3'
+      },
+      catapult: {
+        id: 'catapult',
+        name: '攻城车',
+        cost: 100,
+        hp: 175,
+        atk: 42,
+        siegeBonus: 2.35,
+        speed: 44,
+        range: 125,
+        atkCooldown: 1.85,
+        radius: 12.5,
+        hotkey: '4'
+      }
+    };
+
+    // 难度配置
+    const DIFFICULTIES = {
+      easy: { label: '简单', aiIncomeMult: 0.72, aiThinkInterval: 2.3, aiAggression: 0.55 },
+      normal: { label: '普通', aiIncomeMult: 0.98, aiThinkInterval: 1.5, aiAggression: 0.75 },
+      hard: { label: '困难', aiIncomeMult: 1.28, aiThinkInterval: 1.05, aiAggression: 0.92 }
+    };
+
+    // 忠实还原手绘草图的 13 个城池节点
+    const INITIAL_NODES = [
+      { id: 'player_base', name: '我方大本营', x: 130, y: 530, owner: 'player', type: 'base', maxHp: 1000, hp: 1000, radius: 56, income: 12 },
+      { id: 'ai_base', name: '敌方大本营', x: 870, y: 120, owner: 'ai', type: 'base', maxHp: 1000, hp: 1000, radius: 56, income: 12 },
+      { id: 'mid_left', name: '西侧哨塔', x: 110, y: 325, owner: 'neutral', type: 'small', maxHp: 120, hp: 90, radius: 28, income: 3 },
+      { id: 'top_left', name: '西北要塞', x: 120, y: 110, owner: 'neutral', type: 'medium', maxHp: 210, hp: 150, radius: 36, income: 4 },
+      { id: 'top_mid', name: '北境关隘', x: 370, y: 110, owner: 'neutral', type: 'medium', maxHp: 200, hp: 140, radius: 34, income: 4 },
+      { id: 'top_right_mid', name: '东北前哨', x: 580, y: 110, owner: 'neutral', type: 'small', maxHp: 130, hp: 95, radius: 28, income: 3 },
+      { id: 'sw_gate', name: '西南关口', x: 315, y: 425, owner: 'neutral', type: 'small', maxHp: 125, hp: 95, radius: 27, income: 3 },
+      { id: 'center', name: '中央主城', x: 500, y: 330, owner: 'neutral', type: 'citadel', maxHp: 320, hp: 220, radius: 48, income: 8 },
+      { id: 'ne_gate', name: '东北关口', x: 690, y: 225, owner: 'neutral', type: 'small', maxHp: 125, hp: 95, radius: 27, income: 3 },
+      { id: 'bot_left_mid', name: '南侧前哨', x: 360, y: 555, owner: 'neutral', type: 'small', maxHp: 120, hp: 90, radius: 28, income: 3 },
+      { id: 'bot_mid', name: '东南关隘', x: 560, y: 555, owner: 'neutral', type: 'medium', maxHp: 200, hp: 140, radius: 34, income: 4 },
+      { id: 'bot_right', name: '东南巨堡', x: 860, y: 540, owner: 'neutral', type: 'fortress', maxHp: 280, hp: 200, radius: 44, income: 6 },
+      { id: 'east_mid', name: '东侧哨塔', x: 865, y: 330, owner: 'neutral', type: 'small', maxHp: 120, hp: 90, radius: 28, income: 3 }
+    ];
+
+    // 道路连接关系（与手绘草图完全一致）
+    const EDGE_PAIRS = [
+      ['player_base', 'mid_left'],
+      ['mid_left', 'top_left'],
+      ['top_left', 'top_mid'],
+      ['top_mid', 'top_right_mid'],
+      ['top_right_mid', 'ai_base'],
+
+      ['player_base', 'sw_gate'],
+      ['sw_gate', 'center'],
+      ['center', 'ne_gate'],
+      ['ne_gate', 'ai_base'],
+
+      ['top_mid', 'center'],
+      ['center', 'bot_mid'],
+
+      ['player_base', 'bot_left_mid'],
+      ['bot_left_mid', 'bot_mid'],
+      ['bot_mid', 'bot_right'],
+      ['bot_right', 'east_mid'],
+      ['east_mid', 'ai_base']
+    ];
+
+    // 装饰性森林树木坐标（避开道路和城堡）
+    const TREES = [
+      { x: 245, y: 225, s: 1.0 }, { x: 270, y: 255, s: 0.85 }, { x: 225, y: 260, s: 0.9 },
+      { x: 485, y: 195, s: 0.9 }, { x: 515, y: 185, s: 1.05 }, { x: 540, y: 205, s: 0.8 },
+      { x: 745, y: 395, s: 1.1 }, { x: 775, y: 420, s: 0.9 }, { x: 715, y: 425, s: 0.85 },
+      { x: 225, y: 485, s: 0.8 }, { x: 445, y: 475, s: 0.95 }, { x: 465, y: 495, s: 0.8 },
+      { x: 675, y: 465, s: 0.95 }, { x: 705, y: 480, s: 0.8 }, { x: 650, y: 330, s: 0.95 },
+      { x: 350, y: 295, s: 0.9 }, { x: 315, y: 315, s: 0.8 }, { x: 685, y: 145, s: 0.75 },
+      { x: 45, y: 200, s: 0.9 }, { x: 50, y: 430, s: 0.85 }, { x: 950, y: 230, s: 0.9 },
+      { x: 955, y: 435, s: 0.95 }, { x: 265, y: 55, s: 0.85 }, { x: 720, y: 55, s: 0.9 },
+      { x: 230, y: 615, s: 0.85 }, { x: 690, y: 615, s: 0.95 }
+    ];
+
+    // 音效引擎（纯 Web Audio API 合成）
+    class SoundFX {
+      constructor() {
+        this.enabled = true;
+        this.ctx = null;
+      }
+      init() {
+        if (!this.ctx && (window.AudioContext || window.webkitAudioContext)) {
+          this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+      }
+      playTone(freq, type, duration, vol = 0.08, slideTo = null) {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+        try {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+          if (slideTo) {
+            osc.frequency.exponentialRampToValueAtTime(slideTo, this.ctx.currentTime + duration);
+          }
+          gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start();
+          osc.stop(this.ctx.currentTime + duration);
+        } catch (e) {}
+      }
+      spawn() { this.playTone(320, 'triangle', 0.09, 0.07, 460); }
+      sword() { this.playTone(880 + Math.random() * 240, 'sawtooth', 0.06, 0.035, 280); }
+      bow() { this.playTone(540, 'sine', 0.08, 0.04, 180); }
+      catapult() { this.playTone(130, 'sawtooth', 0.24, 0.08, 52); }
+      capture(isPlayer) {
+        if (isPlayer) {
+          this.playTone(392, 'triangle', 0.14, 0.09);
+          setTimeout(() => this.playTone(523, 'triangle', 0.14, 0.09), 90);
+          setTimeout(() => this.playTone(659, 'triangle', 0.26, 0.1), 180);
+        } else {
+          this.playTone(280, 'sawtooth', 0.16, 0.07, 210);
+          setTimeout(() => this.playTone(210, 'sawtooth', 0.26, 0.07, 150), 120);
+        }
+      }
+      error() { this.playTone(180, 'square', 0.08, 0.04, 130); }
+    }
+
+    const sfx = new SoundFX();
+
+    // 游戏核心状态
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const container = document.getElementById('canvasContainer');
+
+    let viewScale = 1;
+    let viewOffsetX = 0;
+    let viewOffsetY = 0;
+    let dpr = 1;
+
+    let gameState = 'menu'; // 'menu' | 'playing' | 'paused' | 'victory' | 'defeat'
+    let difficulty = 'normal';
+    let selectedUnitType = 'infantry';
+    let selectedSourceId = 'player_base';
+    let hoveredNodeId = null;
+
+    // 拖拽派兵状态
+    let isDragging = false;
+    let dragSourceId = null;
+    let dragPointerX = 0;
+    let dragPointerY = 0;
+
+    let nodes = [];
+    let nodeMap = {};
+    let edges = [];
+    let adjacency = {};
+    let units = [];
+    let projectiles = [];
+    let particles = [];
+    let floatTexts = [];
+
+    let playerGold = 120;
+    let aiGold = 110;
+    let elapsedTime = 0;
+    let aiThinkTimer = 0;
+    let playerSpawnCount = 0;
+    let playerCaptureCount = 0;
+    let nextUnitId = 1;
+    let animTime = 0;
+    let lastTimestamp = 0;
+
+    // 预计算道路几何与相邻表
+    function buildMap() {
+      nodes = INITIAL_NODES.map(n => ({ ...n, hitFlash: 0, captureAnim: 0 }));
+      nodeMap = {};
+      adjacency = {};
+      nodes.forEach(n => {
+        nodeMap[n.id] = n;
+        adjacency[n.id] = [];
+      });
+      edges = EDGE_PAIRS.map(([a, b]) => {
+        const na = nodeMap[a];
+        const nb = nodeMap[b];
+        const dx = nb.x - na.x;
+        const dy = nb.y - na.y;
+        const len = Math.hypot(dx, dy);
+        adjacency[a].push(b);
+        adjacency[b].push(a);
+        return { a, b, len, angle: Math.atan2(dy, dx) };
+      });
+    }
+
+    function resetGame() {
+      buildMap();
+      units = [];
+      projectiles = [];
+      particles = [];
+      floatTexts = [];
+      playerGold = 120;
+      aiGold = 110;
+      elapsedTime = 0;
+      aiThinkTimer = 1.0;
+      playerSpawnCount = 0;
+      playerCaptureCount = 0;
+      selectedSourceId = 'player_base';
+      isDragging = false;
+      dragSourceId = null;
+      updateHud();
+    }
+
+    function getIncome(owner) {
+      let total = 0;
+      for (const n of nodes) {
+        if (n.owner === owner) total += n.income;
+      }
+      if (owner === 'ai') {
+        total *= DIFFICULTIES[difficulty].aiIncomeMult;
+      }
+      return total;
+    }
+
+    function findEdge(a, b) {
+      return edges.find(e => (e.a === a && e.b === b) || (e.a === b && e.b === a));
+    }
+
+    function areAdjacent(a, b) {
+      return adjacency[a] && adjacency[a].includes(b);
+    }
+
+    function addFloatText(x, y, text, color = '#ffe082', size = 14) {
+      floatTexts.push({ x, y, text, color, size, life: 1.05, maxLife: 1.05, vy: -32 });
+    }
+
+    function spawnParticles(x, y, color, count = 6, speed = 70) {
+      for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = speed * (0.35 + Math.random() * 0.75);
+        particles.push({
+          x, y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 12,
+          life: 0.35 + Math.random() * 0.25,
+          maxLife: 0.6,
+          size: 2.5 + Math.random() * 3.5,
+          color
+        });
+      }
+    }
+
+    // 派遣兵种
+    function dispatchUnit(owner, sourceId, targetId, typeKey) {
+      const src = nodeMap[sourceId];
+      const dst = nodeMap[targetId];
+      const def = UNIT_TYPES[typeKey];
+      if (!src || !dst || !def) return false;
+      if (src.owner !== owner) return false;
+      if (!areAdjacent(sourceId, targetId)) return false;
+
+      if (owner === 'player') {
+        if (playerGold < def.cost) {
+          addFloatText(src.x, src.y - src.radius - 14, '经费不足！', '#ff8a80', 13);
+          sfx.error();
+          return false;
+        }
+        playerGold -= def.cost;
+        playerSpawnCount++;
+        sfx.spawn();
+      } else {
+        if (aiGold < def.cost) return false;
+        aiGold -= def.cost;
+      }
+
+      const angle = Math.atan2(dst.y - src.y, dst.x - src.x);
+      // 道路轻微偏移，避免兵力完全重叠
+      const perpX = -Math.sin(angle) * (Math.random() * 14 - 7);
+      const perpY = Math.cos(angle) * (Math.random() * 14 - 7);
+      const startX = src.x + Math.cos(angle) * (src.radius * 0.65) + perpX;
+      const startY = src.y + Math.sin(angle) * (src.radius * 0.65) + perpY;
+
+      units.push({
+        id: nextUnitId++,
+        owner,
+        type: typeKey,
+        fromId: sourceId,
+        toId: targetId,
+        x: startX,
+        y: startY,
+        laneOffset: (Math.random() * 12 - 6),
+        hp: def.hp,
+        maxHp: def.hp,
+        atk: def.atk,
+        siegeBonus: def.siegeBonus,
+        speed: def.speed,
+        range: def.range,
+        atkCooldown: def.atkCooldown,
+        atkTimer: Math.random() * 0.15,
+        radius: def.radius,
+        hitFlash: 0,
+        bobPhase: Math.random() * Math.PI * 2,
+        dustTimer: 0
+      });
+
+      spawnParticles(startX, startY, owner === 'player' ? '#90caf9' : '#ef9a9a', 4, 35);
+      return true;
+    }
+
+    // 占领与伤害城池
+    function damageNode(node, dmg, attackerOwner) {
+      node.hp -= dmg;
+      node.hitFlash = 0.14;
+      spawnParticles(node.x + (Math.random() * 24 - 12), node.y + (Math.random() * 16 - 8), '#ffd54f', 4, 55);
+
+      if (node.hp <= 0) {
+        if (node.type === 'base') {
+          node.hp = 0;
+          endGame(attackerOwner === 'player' ? 'victory' : 'defeat');
+          return;
+        }
+        const prevOwner = node.owner;
+        node.owner = attackerOwner;
+        node.hp = Math.round(node.maxHp * 0.55);
+        node.captureAnim = 1.0;
+
+        spawnParticles(node.x, node.y, attackerOwner === 'player' ? '#42a5f5' : '#ef5350', 18, 120);
+        if (attackerOwner === 'player') {
+          playerCaptureCount++;
+          const bonus = node.type === 'citadel' ? 45 : node.type === 'fortress' ? 35 : 20;
+          playerGold += bonus;
+          addFloatText(node.x, node.y - node.radius - 18, `占领! +${bonus}G`, '#69f0ae', 15);
+          sfx.capture(true);
+        } else {
+          if (prevOwner === 'player' && selectedSourceId === node.id) {
+            selectedSourceId = 'player_base';
+          }
+          addFloatText(node.x, node.y - node.radius - 18, '城池失守!', '#ff8a80', 14);
+          sfx.capture(false);
+        }
+      }
+    }
+
+    function endGame(result) {
+      gameState = result;
+      const overlay = document.getElementById('endOverlay');
+      const icon = document.getElementById('endIcon');
+      const title = document.getElementById('endTitle');
+      const desc = document.getElementById('endDesc');
+      if (result === 'victory') {
+        icon.textContent = '👑';
+        title.textContent = '大获全胜！';
+        title.className = 'text-2xl sm:text-3xl font-extrabold text-amber-300';
+        desc.textContent = '你成功攻破了敌方大本营，蓝色战旗飘扬在整片大陆！';
+        sfx.capture(true);
+      } else {
+        icon.textContent = '🏳️';
+        title.textContent = '惜败撤退';
+        title.className = 'text-2xl sm:text-3xl font-extrabold text-rose-300';
+        desc.textContent = '我方大本营已被攻破，重整旗鼓再战一局吧！';
+        sfx.capture(false);
+      }
+      document.getElementById('statTime').textContent = formatTime(elapsedTime);
+      document.getElementById('statSpawned').textContent = playerSpawnCount;
+      document.getElementById('statCaptured').textContent = playerCaptureCount;
+      overlay.classList.remove('hidden');
+      updateHud();
+    }
+
+    // AI 策略决策
+    function updateAI(dt) {
+      const cfg = DIFFICULTIES[difficulty];
+      aiThinkTimer -= dt;
+      if (aiThinkTimer > 0) return;
+      aiThinkTimer = cfg.aiThinkInterval * (0.8 + Math.random() * 0.45);
+
+      const aiNodes = nodes.filter(n => n.owner === 'ai');
+      if (aiNodes.length === 0) return;
+
+      // 优先选择能攻击到玩家或抢夺中立要塞的出发城池
+      let bestMove = null;
+      let bestScore = -999;
+
+      for (const src of aiNodes) {
+        for (const nbId of adjacency[src.id]) {
+          const dst = nodeMap[nbId];
+          let score = Math.random() * 14;
+          if (dst.owner === 'neutral') {
+            score += 40;
+            if (dst.id === 'center') score += 42;
+            if (dst.id === 'bot_right') score += 28;
+            if (dst.id === 'ne_gate' || dst.id === 'top_right_mid') score += 18;
+          } else if (dst.owner === 'player') {
+            score += 52 * cfg.aiAggression;
+            if (dst.id === 'player_base') score += 48;
+            if (dst.id === 'center') score += 35;
+          } else {
+            // 友方之间仅在前线告急时增援，避免无意义来回跑
+            const threatened = units.some(u => u.owner === 'player' && u.toId === dst.id);
+            score += threatened ? 30 : -50;
+          }
+
+          // 若该线路上有敌军正在逼近，优先派兵迎击
+          const incomingThreat = units.some(u => u.owner === 'player' && u.toId === src.id && u.fromId === dst.id);
+          if (incomingThreat) score += 38;
+
+          if (score > bestScore) {
+            bestScore = score;
+            bestMove = { src, dst };
+          }
+        }
+      }
+
+      if (!bestMove) return;
+
+      // 根据经费与目标类型决定兵种
+      let pick = 'infantry';
+      const roll = Math.random();
+      if (aiGold >= 100 && bestMove.dst.owner !== 'ai' && (bestMove.dst.type === 'base' || bestMove.dst.type === 'citadel' || bestMove.dst.type === 'fortress') && roll < 0.35) {
+        pick = 'catapult';
+      } else if (aiGold >= 65 && roll < 0.52) {
+        pick = 'knight';
+      } else if (aiGold >= 35 && roll < 0.72) {
+        pick = 'archer';
+      } else if (aiGold >= 20) {
+        pick = 'infantry';
+      } else {
+        return;
+      }
+
+      dispatchUnit('ai', bestMove.src.id, bestMove.dst.id, pick);
+    }
+
+    // 主逻辑更新
+    function update(dt) {
+      animTime += dt;
+      if (gameState !== 'playing') return;
+
+      elapsedTime += dt;
+
+      // 经费增长
+      playerGold += getIncome('player') * dt;
+      aiGold += getIncome('ai') * dt;
+
+      // 城池缓慢自然回血（仅己方/敌方占领的普通城池微弱恢复）
+      for (const n of nodes) {
+        if (n.hitFlash > 0) n.hitFlash = Math.max(0, n.hitFlash - dt);
+        if (n.captureAnim > 0) n.captureAnim = Math.max(0, n.captureAnim - dt * 1.4);
+        if (n.owner !== 'neutral' && n.type !== 'base' && n.hp < n.maxHp) {
+          n.hp = Math.min(n.maxHp, n.hp + 1.8 * dt);
+        }
+      }
+
+      // AI 行动
+      updateAI(dt);
+
+      // 更新士兵移动与战斗
+      const deadUnits = new Set();
+      for (const u of units) {
+        if (u.hp <= 0) {
+          deadUnits.add(u.id);
+          continue;
+        }
+        if (u.hitFlash > 0) u.hitFlash = Math.max(0, u.hitFlash - dt);
+        if (u.atkTimer > 0) u.atkTimer -= dt;
+        u.bobPhase += dt * (u.speed * 0.16);
+
+        const dst = nodeMap[u.toId];
+        const enemyOwner = u.owner === 'player' ? 'ai' : 'player';
+
+        // 1. 寻找射程内的敌方士兵
+        let targetUnit = null;
+        let minUnitDist = Infinity;
+        for (const other of units) {
+          if (other.owner !== enemyOwner || other.hp <= 0) continue;
+          const d = Math.hypot(other.x - u.x, other.y - u.y);
+          if (d <= u.range + other.radius && d < minUnitDist) {
+            minUnitDist = d;
+            targetUnit = other;
+          }
+        }
+
+        // 2. 如果没有敌兵阻挡，检查是否达到目标城池射程
+        const distToDst = Math.hypot(dst.x - u.x, dst.y - u.y);
+        const canAttackDst = dst.owner !== u.owner && distToDst <= u.range + dst.radius;
+
+        if (targetUnit) {
+          if (u.atkTimer <= 0) {
+            u.atkTimer = u.atkCooldown;
+            if (u.type === 'archer' || u.type === 'catapult') {
+              projectiles.push({
+                kind: u.type === 'catapult' ? 'boulder' : 'arrow',
+                owner: u.owner,
+                x: u.x,
+                y: u.y - 6,
+                startX: u.x,
+                startY: u.y - 6,
+                tx: targetUnit.x,
+                ty: targetUnit.y,
+                targetUnitId: targetUnit.id,
+                targetNodeId: null,
+                dmg: u.atk,
+                progress: 0,
+                duration: u.type === 'catapult' ? 0.45 : 0.24
+              });
+              if (u.type === 'catapult') sfx.catapult(); else sfx.bow();
+            } else {
+              targetUnit.hp -= u.atk;
+              targetUnit.hitFlash = 0.12;
+              spawnParticles((u.x + targetUnit.x) * 0.5, (u.y + targetUnit.y) * 0.5, '#ffe082', 4, 55);
+              sfx.sword();
+            }
+          }
+        } else if (canAttackDst) {
+          if (u.atkTimer <= 0) {
+            u.atkTimer = u.atkCooldown;
+            const nodeDmg = u.atk * u.siegeBonus;
+            if (u.type === 'archer' || u.type === 'catapult') {
+              projectiles.push({
+                kind: u.type === 'catapult' ? 'boulder' : 'arrow',
+                owner: u.owner,
+                x: u.x,
+                y: u.y - 6,
+                startX: u.x,
+                startY: u.y - 6,
+                tx: dst.x,
+                ty: dst.y,
+                targetUnitId: null,
+                targetNodeId: dst.id,
+                dmg: nodeDmg,
+                progress: 0,
+                duration: u.type === 'catapult' ? 0.5 : 0.26
+              });
+              if (u.type === 'catapult') sfx.catapult(); else sfx.bow();
+            } else {
+              damageNode(dst, nodeDmg, u.owner);
+              sfx.sword();
+            }
+          }
+        } else {
+          // 朝目标城池移动
+          const dx = dst.x - u.x;
+          const dy = dst.y - u.y;
+          const d = Math.hypot(dx, dy) || 1;
+          const angle = Math.atan2(dy, dx);
+          u.x += (dx / d) * u.speed * dt;
+          u.y += (dy / d) * u.speed * dt;
+
+          // 行军扬尘
+          u.dustTimer -= dt;
+          if (u.dustTimer <= 0) {
+            u.dustTimer = u.type === 'knight' ? 0.12 : 0.28;
+            particles.push({
+              x: u.x - Math.cos(angle) * 6,
+              y: u.y + 4,
+              vx: (Math.random() - 0.5) * 14,
+              vy: -6,
+              life: 0.28,
+              maxLife: 0.28,
+              size: u.type === 'knight' ? 3.5 : 2.2,
+              color: 'rgba(215, 200, 170, 0.55)'
+            });
+          }
+
+          // 若抵达己方城池且非大本营，尝试自动推进至更前线或驻留消失（转化为城池回血）
+          if (dst.owner === u.owner && distToDst <= dst.radius * 0.72) {
+            dst.hp = Math.min(dst.maxHp, dst.hp + Math.round(u.hp * 0.45));
+            addFloatText(dst.x, dst.y - dst.radius - 10, `+${Math.round(u.hp * 0.45)} HP`, '#90caf9', 11);
+            deadUnits.add(u.id);
+          }
+        }
+      }
+
+      units = units.filter(u => !deadUnits.has(u.id) && u.hp > 0);
+
+      // 更新投射物（箭矢 / 火石）
+      for (const p of projectiles) {
+        p.progress += dt / p.duration;
+        const t = Math.min(1, p.progress);
+        const arcHeight = p.kind === 'boulder' ? 42 : 16;
+        p.x = p.startX + (p.tx - p.startX) * t;
+        p.y = p.startY + (p.ty - p.startY) * t - Math.sin(t * Math.PI) * arcHeight;
+
+        if (p.progress >= 1) {
+          if (p.targetUnitId) {
+            const tu = units.find(u => u.id === p.targetUnitId);
+            if (tu && tu.hp > 0) {
+              tu.hp -= p.dmg;
+              tu.hitFlash = 0.12;
+            }
+          } else if (p.targetNodeId) {
+            const tn = nodeMap[p.targetNodeId];
+            if (tn && tn.owner !== p.owner) {
+              damageNode(tn, p.dmg, p.owner);
+            }
+          }
+          spawnParticles(p.tx, p.ty, p.kind === 'boulder' ? '#ff7043' : '#fff59d', p.kind === 'boulder' ? 10 : 3, p.kind === 'boulder' ? 95 : 40);
+        }
+      }
+      projectiles = projectiles.filter(p => p.progress < 1);
+
+      // 更新粒子
+      for (const pt of particles) {
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.vy += 45 * dt;
+        pt.life -= dt;
+      }
+      particles = particles.filter(pt => pt.life > 0);
+
+      // 更新漂浮文字
+      for (const ft of floatTexts) {
+        ft.y += ft.vy * dt;
+        ft.life -= dt;
+      }
+      floatTexts = floatTexts.filter(ft => ft.life > 0);
+
+      updateHud();
+    }
+
+    // ==================== 绘图函数 ====================
+
+    function resizeCanvas() {
+      const rect = container.getBoundingClientRect();
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+      canvas.style.width = `${rect.width}px`;
+      canvas.style.height = `${rect.height}px`;
+
+      const scaleX = rect.width / WORLD_W;
+      const scaleY = rect.height / WORLD_H;
+      viewScale = Math.min(scaleX, scaleY);
+      viewOffsetX = (rect.width - WORLD_W * viewScale) * 0.5;
+      viewOffsetY = (rect.height - WORLD_H * viewScale) * 0.5;
+    }
+
+    function clientToWorld(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      const sx = clientX - rect.left;
+      const sy = clientY - rect.top;
+      return {
+        x: (sx - viewOffsetX) / viewScale,
+        y: (sy - viewOffsetY) / viewScale
+      };
+    }
+
+    function drawBackground() {
+      // 温暖的中世纪羊皮纸草地底色
+      const bgGrad = ctx.createRadialGradient(500, 325, 80, 500, 325, 680);
+      bgGrad.addColorStop(0, '#7c9a5e');
+      bgGrad.addColorStop(0.55, '#627f48');
+      bgGrad.addColorStop(1, '#3f572f');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+
+      // 细腻起伏丘陵阴影
+      ctx.save();
+      ctx.fillStyle = 'rgba(255, 240, 200, 0.06)';
+      ctx.beginPath(); ctx.ellipse(260, 210, 170, 95, -0.2, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(720, 440, 190, 110, 0.15, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(500, 330, 120, 95, 0, 0, Math.PI * 2); ctx.fill();
+
+      // 装饰性地图边框
+      ctx.strokeStyle = 'rgba(218, 185, 115, 0.35)';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(10, 10, WORLD_W - 20, WORLD_H - 20);
+      ctx.strokeStyle = 'rgba(40, 30, 18, 0.35)';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(16, 16, WORLD_W - 32, WORLD_H - 32);
+      ctx.restore();
+    }
+
+    function drawTrees() {
+      for (const tr of TREES) {
+        ctx.save();
+        ctx.translate(tr.x, tr.y);
+        ctx.scale(tr.s, tr.s);
+        // 树影
+        ctx.fillStyle = 'rgba(20, 30, 14, 0.28)';
+        ctx.beginPath();
+        ctx.ellipse(4, 9, 13, 6, 0, 0, Math.PI * 2);
+        ctx.fill();
+        // 树干
+        ctx.fillStyle = '#5a3d28';
+        ctx.fillRect(-2.5, 2, 5, 9);
+        // 树冠分层
+        ctx.fillStyle = '#335224';
+        ctx.beginPath(); ctx.arc(-6, -2, 10, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#3d632b';
+        ctx.beginPath(); ctx.arc(6, -1, 9, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#4e7c36';
+        ctx.beginPath(); ctx.arc(0, -8, 10.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(180, 220, 120, 0.22)';
+        ctx.beginPath(); ctx.arc(-3, -11, 5, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    function drawRoads() {
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      // 先画外层泥土草边
+      for (const e of edges) {
+        const na = nodeMap[e.a];
+        const nb = nodeMap[e.b];
+        ctx.strokeStyle = '#3f3222';
+        ctx.lineWidth = 28;
+        ctx.beginPath();
+        ctx.moveTo(na.x, na.y);
+        ctx.lineTo(nb.x, nb.y);
+        ctx.stroke();
+      }
+
+      // 再画石板路主体
+      for (const e of edges) {
+        const na = nodeMap[e.a];
+        const nb = nodeMap[e.b];
+        ctx.strokeStyle = '#b9a88a';
+        ctx.lineWidth = 21;
+        ctx.beginPath();
+        ctx.moveTo(na.x, na.y);
+        ctx.lineTo(nb.x, nb.y);
+        ctx.stroke();
+
+        // 路面中线石砖纹理
+        ctx.strokeStyle = 'rgba(92, 76, 56, 0.35)';
+        ctx.lineWidth = 14;
+        ctx.setLineDash([7, 9]);
+        ctx.beginPath();
+        ctx.moveTo(na.x, na.y);
+        ctx.lineTo(nb.x, nb.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    }
+
+    function drawFlag(x, y, owner, scale = 1) {
+      const wave = Math.sin(animTime * 4.5 + x * 0.05) * 3.5;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(scale, scale);
+      // 旗杆
+      ctx.strokeStyle = '#3d2a1b';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(0, -28);
+      ctx.stroke();
+      // 旗面
+      ctx.fillStyle = owner === 'player' ? '#2563eb' : owner === 'ai' ? '#dc2626' : '#9ca3af';
+      ctx.beginPath();
+      ctx.moveTo(0, -28);
+      ctx.quadraticCurveTo(11, -26 + wave, 22, -22 + wave * 0.6);
+      ctx.lineTo(16, -16 + wave * 0.4);
+      ctx.lineTo(22, -10 + wave * 0.6);
+      ctx.quadraticCurveTo(11, -13 + wave * 0.5, 0, -14);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = owner === 'player' ? '#93c5fd' : owner === 'ai' ? '#fca5a5' : '#e5e7eb';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawCastleNode(n) {
+      const r = n.radius;
+      const isSelected = n.id === selectedSourceId && n.owner === 'player';
+      const isHovered = n.id === hoveredNodeId;
+      const isValidTarget = selectedSourceId && nodeMap[selectedSourceId]?.owner === 'player' && areAdjacent(selectedSourceId, n.id);
+
+      const roofColor = n.owner === 'player' ? '#2563eb' : n.owner === 'ai' ? '#dc2626' : '#64748b';
+      const roofDark = n.owner === 'player' ? '#1e3a8a' : n.owner === 'ai' ? '#991b1b' : '#334155';
+      const glowColor = n.owner === 'player' ? 'rgba(59, 130, 246, 0.5)' : n.owner === 'ai' ? 'rgba(239, 68, 68, 0.5)' : 'rgba(226, 232, 240, 0.35)';
+
+      ctx.save();
+      ctx.translate(n.x, n.y);
+
+      // 占领光圈 / 选中光圈
+      if (isSelected) {
+        const pulse = 1 + Math.sin(animTime * 5) * 0.08;
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(0, 0, (r + 11) * pulse, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (isValidTarget && gameState === 'playing') {
+        ctx.strokeStyle = isHovered ? '#fde047' : 'rgba(253, 224, 71, 0.55)';
+        ctx.lineWidth = isHovered ? 3.5 : 2.2;
+        ctx.setLineDash([6, 5]);
+        ctx.beginPath();
+        ctx.arc(0, 0, r + 9, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // 城堡底部投影
+      ctx.fillStyle = 'rgba(18, 22, 12, 0.42)';
+      ctx.beginPath();
+      ctx.ellipse(0, r * 0.38, r * 0.96, r * 0.55, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 阵营地盘环
+      ctx.strokeStyle = glowColor;
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.96, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // 根据类型绘制精细中世纪城堡
+      const stoneMain = n.hitFlash > 0 ? '#ffe5b4' : '#d6cfc2';
+      const stoneShadow = n.hitFlash > 0 ? '#ffd08a' : '#9c9282';
+
+      if (n.type === 'base') {
+        // 大本营：方形要塞 + 四角圆塔 + 主堡尖顶
+        const w = r * 1.48;
+        const h = r * 1.2;
+        // 城墙主体
+        ctx.fillStyle = stoneShadow;
+        ctx.fillRect(-w / 2, -h / 2 + 6, w, h);
+        ctx.fillStyle = stoneMain;
+        ctx.fillRect(-w / 2 + 3, -h / 2, w - 6, h - 4);
+        ctx.strokeStyle = '#52493e';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(-w / 2, -h / 2, w, h);
+
+        // 城门
+        ctx.fillStyle = '#3b2416';
+        ctx.beginPath();
+        ctx.arc(0, h / 2 - 4, 13, Math.PI, 0);
+        ctx.lineTo(13, h / 2 + 2);
+        ctx.lineTo(-13, h / 2 + 2);
+        ctx.closePath();
+        ctx.fill();
+
+        // 四角塔楼
+        const corners = [
+          [-w / 2, -h / 2], [w / 2, -h / 2],
+          [-w / 2, h / 2 - 12], [w / 2, h / 2 - 12]
+        ];
+        for (const [cx, cy] of corners) {
+          ctx.fillStyle = stoneMain;
+          ctx.beginPath(); ctx.arc(cx, cy, 12, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = '#52493e'; ctx.lineWidth = 1.5; ctx.stroke();
+          ctx.fillStyle = roofColor;
+          ctx.beginPath(); ctx.arc(cx, cy - 2, 9.5, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = roofDark;
+          ctx.beginPath(); ctx.arc(cx + 2, cy, 4, 0, Math.PI * 2); ctx.fill();
+        }
+
+        // 中央主塔
+        ctx.fillStyle = stoneMain;
+        ctx.fillRect(-20, -24, 40, 34);
+        ctx.fillStyle = roofColor;
+        ctx.beginPath();
+        ctx.moveTo(0, -44);
+        ctx.lineTo(-26, -16);
+        ctx.lineTo(26, -16);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = roofDark; ctx.lineWidth = 1.5; ctx.stroke();
+
+        // 旗帜
+        drawFlag(0, -42, n.owner, 1.05);
+      } else {
+        // 圆形城池/关隘/主城/巨堡
+        ctx.fillStyle = stoneShadow;
+        ctx.beginPath(); ctx.arc(0, 4, r * 0.85, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = stoneMain;
+        ctx.beginPath(); ctx.arc(0, 0, r * 0.82, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#4e453b';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // 城垛齿纹
+        const teeth = n.type === 'citadel' ? 12 : 8;
+        ctx.fillStyle = stoneMain;
+        for (let i = 0; i < teeth; i++) {
+          const ang = (i / teeth) * Math.PI * 2;
+          const tx = Math.cos(ang) * (r * 0.78);
+          const ty = Math.sin(ang) * (r * 0.78);
+          ctx.beginPath(); ctx.arc(tx, ty, r * 0.13, 0, Math.PI * 2); ctx.fill();
+        }
+
+        // 中心尖顶屋顶
+        const roofR = r * 0.56;
+        ctx.fillStyle = roofColor;
+        ctx.beginPath(); ctx.arc(0, -2, roofR, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = roofDark; ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.fillStyle = 'rgba(255,255,255,0.22)';
+        ctx.beginPath(); ctx.arc(-roofR * 0.25, -roofR * 0.25 - 2, roofR * 0.35, 0, Math.PI * 2); ctx.fill();
+
+        drawFlag(0, -4, n.owner, n.type === 'citadel' ? 1.0 : 0.82);
+      }
+
+      // 占领冲击波
+      if (n.captureAnim > 0) {
+        ctx.strokeStyle = n.owner === 'player'
+          ? `rgba(96, 165, 250, ${n.captureAnim})`
+          : `rgba(248, 113, 113, ${n.captureAnim})`;
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.arc(0, 0, r + (1 - n.captureAnim) * 48, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // 血条（大本营带爱心图标，呼应手绘草图！）
+      const barW = n.type === 'base' ? 86 : 52;
+      const barH = n.type === 'base' ? 10 : 7;
+      const barY = n.type === 'base' ? -r - 22 : -r - 14;
+      const hpPct = Math.max(0, Math.min(1, n.hp / n.maxHp));
+
+      ctx.fillStyle = 'rgba(18, 14, 10, 0.85)';
+      ctx.beginPath();
+      ctx.roundRect(-barW / 2 - 2, barY - 2, barW + 4, barH + 4, 5);
+      ctx.fill();
+
+      ctx.fillStyle = n.owner === 'player' ? '#3b82f6' : n.owner === 'ai' ? '#ef4444' : '#cbd5e1';
+      ctx.beginPath();
+      ctx.roundRect(-barW / 2, barY, barW * hpPct, barH, 3.5);
+      ctx.fill();
+
+      if (n.type === 'base') {
+        ctx.font = '15px sans-serif';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('❤️', -barW / 2 - 5, barY + barH / 2 + 1);
+      }
+
+      // 城池名称与收益标签
+      ctx.font = `700 ${n.type === 'base' || n.type === 'citadel' ? 12 : 10.5}px "PingFang SC", sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      const label = n.type === 'citadel' ? `${n.name} (+${n.income}G)` : n.name;
+      ctx.fillStyle = 'rgba(15, 12, 8, 0.72)';
+      ctx.fillText(label, 1, r + 9);
+      ctx.fillStyle = n.owner === 'player' ? '#bfdbfe' : n.owner === 'ai' ? '#fecaca' : '#f1f5f9';
+      ctx.fillText(label, 0, r + 8);
+
+      ctx.restore();
+    }
+
+    function drawUnit(u) {
+      const bob = Math.sin(u.bobPhase) * 1.6;
+      const isPlayer = u.owner === 'player';
+      ctx.save();
+      ctx.translate(u.x, u.y + bob);
+
+      // 脚下阴影
+      ctx.fillStyle = 'rgba(0,0,0,0.3)';
+      ctx.beginPath();
+      ctx.ellipse(0, u.radius * 0.75 - bob, u.radius * 0.9, u.radius * 0.45, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 兵种底座
+      ctx.fillStyle = u.hitFlash > 0 ? '#ffffff' : isPlayer ? '#2563eb' : '#dc2626';
+      ctx.beginPath();
+      ctx.arc(0, 0, u.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = isPlayer ? '#dbeafe' : '#fee2e2';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      // 兵种简易图标
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = `${Math.round(u.radius * 1.35)}px sans-serif`;
+      const icon = u.type === 'infantry' ? '⚔' : u.type === 'archer' ? '🏹' : u.type === 'knight' ? '♞' : '🔥';
+      ctx.fillText(icon, 0, 0.5);
+
+      // 微型血条（仅受伤时显示）
+      if (u.hp < u.maxHp) {
+        const bw = 18;
+        const pct = Math.max(0, u.hp / u.maxHp);
+        ctx.fillStyle = 'rgba(0,0,0,0.7)';
+        ctx.fillRect(-bw / 2, -u.radius - 7, bw, 3.5);
+        ctx.fillStyle = isPlayer ? '#60a5fa' : '#f87171';
+        ctx.fillRect(-bw / 2, -u.radius - 7, bw * pct, 3.5);
+      }
+
+      ctx.restore();
+    }
+
+    function drawProjectiles() {
+      for (const p of projectiles) {
+        ctx.save();
+        if (p.kind === 'boulder') {
+          ctx.fillStyle = '#ff5722';
+          ctx.beginPath(); ctx.arc(p.x, p.y, 6, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#ffee58';
+          ctx.beginPath(); ctx.arc(p.x - 1, p.y - 1, 3, 0, Math.PI * 2); ctx.fill();
+        } else {
+          const ang = Math.atan2(p.ty - p.startY, p.tx - p.startX);
+          ctx.translate(p.x, p.y);
+          ctx.rotate(ang);
+          ctx.strokeStyle = '#fff59d';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(-7, 0);
+          ctx.lineTo(7, 0);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+
+    function drawDragArrow() {
+      if (!isDragging || !dragSourceId) return;
+      const src = nodeMap[dragSourceId];
+      if (!src) return;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(253, 224, 71, 0.85)';
+      ctx.lineWidth = 4;
+      ctx.setLineDash([10, 8]);
+      ctx.beginPath();
+      ctx.moveTo(src.x, src.y);
+      ctx.lineTo(dragPointerX, dragPointerY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // 目标点光环
+      ctx.fillStyle = 'rgba(253, 224, 71, 0.45)';
+      ctx.beginPath();
+      ctx.arc(dragPointerX, dragPointerY, 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function render() {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.fillStyle = '#1f2a1d';
+      ctx.fillRect(0, 0, canvas.width / dpr, canvas.height / dpr);
+
+      ctx.save();
+      ctx.translate(viewOffsetX, viewOffsetY);
+      ctx.scale(viewScale, viewScale);
+
+      drawBackground();
+      drawRoads();
+      drawTrees();
+
+      // 城堡
+      for (const n of nodes) drawCastleNode(n);
+
+      // 拖拽箭头
+      drawDragArrow();
+
+      // 士兵
+      for (const u of units) drawUnit(u);
+
+      // 投射物
+      drawProjectiles();
+
+      // 粒子
+      for (const pt of particles) {
+        ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      // 漂浮文字
+      for (const ft of floatTexts) {
+        ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
+        ctx.font = `800 ${ft.size}px "PingFang SC", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#1a1208';
+        ctx.fillText(ft.text, ft.x + 1, ft.y + 1);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x, ft.y);
+      }
+      ctx.globalAlpha = 1;
+
+      ctx.restore();
+    }
+
+    function gameLoop(timestamp) {
+      if (!lastTimestamp) lastTimestamp = timestamp;
+      const dt = Math.min(0.05, (timestamp - lastTimestamp) / 1000);
+      lastTimestamp = timestamp;
+
+      update(dt);
+      render();
+      requestAnimationFrame(gameLoop);
+    }
+
+    // ==================== 交互与 HUD ====================
+
+    function getNodeAt(wx, wy) {
+      for (const n of nodes) {
+        if (Math.hypot(n.x - wx, n.y - wy) <= n.radius + 14) {
+          return n;
+        }
+      }
+      return null;
+    }
+
+    function handlePointerDown(e) {
+      if (gameState !== 'playing') return;
+      sfx.init();
+      const pt = clientToWorld(e.clientX, e.clientY);
+      const hit = getNodeAt(pt.x, pt.y);
+      if (!hit) return;
+
+      if (hit.owner === 'player') {
+        selectedSourceId = hit.id;
+        isDragging = true;
+        dragSourceId = hit.id;
+        dragPointerX = pt.x;
+        dragPointerY = pt.y;
+      } else if (selectedSourceId && nodeMap[selectedSourceId]?.owner === 'player') {
+        if (areAdjacent(selectedSourceId, hit.id)) {
+          dispatchUnit('player', selectedSourceId, hit.id, selectedUnitType);
+        } else {
+          addFloatText(hit.x, hit.y - hit.radius - 10, '未与选中城堡直连', '#fde68a', 12);
+        }
+      }
+    }
+
+    function handlePointerMove(e) {
+      const pt = clientToWorld(e.clientX, e.clientY);
+      const hit = getNodeAt(pt.x, pt.y);
+      hoveredNodeId = hit ? hit.id : null;
+      if (isDragging) {
+        dragPointerX = pt.x;
+        dragPointerY = pt.y;
+      }
+    }
+
+    function handlePointerUp(e) {
+      if (!isDragging) return;
+      const pt = clientToWorld(e.clientX, e.clientY);
+      const hit = getNodeAt(pt.x, pt.y);
+      if (hit && hit.id !== dragSourceId && areAdjacent(dragSourceId, hit.id)) {
+        dispatchUnit('player', dragSourceId, hit.id, selectedUnitType);
+      }
+      isDragging = false;
+      dragSourceId = null;
+    }
+
+    function formatTime(sec) {
+      const s = Math.floor(sec);
+      const m = Math.floor(s / 60);
+      const rem = s % 60;
+      return `${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+    }
+
+    function updateHud() {
+      const pBase = nodeMap['player_base'];
+      const aBase = nodeMap['ai_base'];
+      if (pBase && aBase) {
+        document.getElementById('hudPlayerHpText').textContent = Math.max(0, Math.round(pBase.hp));
+        document.getElementById('hudPlayerHpBar').style.width = `${Math.max(0, (pBase.hp / pBase.maxHp) * 100)}%`;
+        document.getElementById('hudAiHpText').textContent = Math.max(0, Math.round(aBase.hp));
+        document.getElementById('hudAiHpBar').style.width = `${Math.max(0, (aBase.hp / aBase.maxHp) * 100)}%`;
+      }
+      document.getElementById('hudGold').textContent = Math.floor(playerGold);
+      document.getElementById('hudIncome').textContent = `(+${getIncome('player')}/秒)`;
+      document.getElementById('hudTimer').textContent = formatTime(elapsedTime);
+
+      document.querySelectorAll('.unit-card').forEach(btn => {
+        const key = btn.dataset.unit;
+        const cost = UNIT_TYPES[key].cost;
+        btn.classList.toggle('selected', key === selectedUnitType);
+        btn.classList.toggle('disabled', playerGold < cost);
+      });
+    }
+
+    function selectUnit(key) {
+      if (!UNIT_TYPES[key]) return;
+      selectedUnitType = key;
+      updateHud();
+    }
+
+    // 绑定事件
+    canvas.addEventListener('pointerdown', handlePointerDown);
+    window.addEventListener('pointermove', handlePointerMove);
+    window.addEventListener('pointerup', handlePointerUp);
+    window.addEventListener('resize', resizeCanvas);
+
+    document.querySelectorAll('.unit-card').forEach(btn => {
+      btn.addEventListener('click', () => selectUnit(btn.dataset.unit));
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === '1') selectUnit('infantry');
+      if (e.key === '2') selectUnit('archer');
+      if (e.key === '3') selectUnit('knight');
+      if (e.key === '4') selectUnit('catapult');
+      if (e.key === ' ') {
+        if (gameState === 'playing') {
+          gameState = 'paused';
+          document.getElementById('btnPause').textContent = '继续';
+        } else if (gameState === 'paused') {
+          gameState = 'playing';
+          document.getElementById('btnPause').textContent = '暂停';
+        }
+      }
+    });
+
+    // 难度选择（开始页）
+    document.querySelectorAll('.diff-pick').forEach(btn => {
+      btn.addEventListener('click', () => {
+        difficulty = btn.dataset.diff;
+        document.querySelectorAll('.diff-pick').forEach(b => b.classList.remove('ring-2', 'ring-amber-300'));
+        btn.classList.add('ring-2', 'ring-amber-300');
+        document.getElementById('btnDifficulty').textContent = `难度: ${DIFFICULTIES[difficulty].label}`;
+      });
+    });
+
+    document.getElementById('btnDifficulty').addEventListener('click', () => {
+      const order = ['easy', 'normal', 'hard'];
+      difficulty = order[(order.indexOf(difficulty) + 1) % order.length];
+      document.getElementById('btnDifficulty').textContent = `难度: ${DIFFICULTIES[difficulty].label}`;
+    });
+
+    document.getElementById('btnSound').addEventListener('click', () => {
+      sfx.enabled = !sfx.enabled;
+      document.getElementById('btnSound').textContent = sfx.enabled ? '🔊' : '🔇';
+    });
+
+    document.getElementById('btnPause').addEventListener('click', () => {
+      if (gameState === 'playing') {
+        gameState = 'paused';
+        document.getElementById('btnPause').textContent = '继续';
+      } else if (gameState === 'paused') {
+        gameState = 'playing';
+        document.getElementById('btnPause').textContent = '暂停';
+      }
+    });
+
+    document.getElementById('btnRestart').addEventListener('click', () => {
+      document.getElementById('endOverlay').classList.add('hidden');
+      document.getElementById('startOverlay').classList.add('hidden');
+      document.getElementById('btnPause').textContent = '暂停';
+      resetGame();
+      gameState = 'playing';
+    });
+
+    document.getElementById('btnStartGame').addEventListener('click', () => {
+      sfx.init();
+      document.getElementById('startOverlay').classList.add('hidden');
+      resetGame();
+      gameState = 'playing';
+      setTimeout(() => {
+        document.getElementById('toastTip').style.opacity = '0';
+      }, 6500);
+    });
+
+    document.getElementById('btnPlayAgain').addEventListener('click', () => {
+      document.getElementById('endOverlay').classList.add('hidden');
+      resetGame();
+      gameState = 'playing';
+    });
+
+    // 初始化启动
+    window.onload = function () {
+      resizeCanvas();
+      resetGame();
+      requestAnimationFrame(gameLoop);
+    };
+  </script>
+</body>
+</html>
