@@ -1,0 +1,1065 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>方差实验室：庄家与幸存者</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-2: #162235;
+      --border: rgba(148, 163, 184, 0.25);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --gold: #f59e0b;
+      --green: #10b981;
+      --red: #ef4444;
+      --purple: #a78bfa;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      min-height: 100%;
+      background: radial-gradient(circle at 50% 10%, #1e293b 0%, #0b1120 100%);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, "PingFang SC", sans-serif;
+    }
+
+    .app {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 14px;
+      backdrop-filter: blur(8px);
+    }
+
+    .brand {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+
+    .brand span {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .nav-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    button {
+      background: rgba(51, 65, 85, 0.9);
+      color: var(--text);
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      border-radius: 9px;
+      padding: 7px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.08s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+
+    button:hover { background: rgba(71, 85, 105, 0.95); }
+    button:active { transform: scale(0.96); }
+    button.active {
+      background: rgba(56, 189, 248, 0.22);
+      border-color: var(--accent);
+      color: #e0f2fe;
+    }
+    button.primary {
+      background: rgba(16, 185, 129, 0.26);
+      border-color: var(--green);
+      color: #d1fae5;
+    }
+    button.warn {
+      background: rgba(245, 158, 11, 0.24);
+      border-color: var(--gold);
+      color: #fef3c7;
+    }
+    button.danger {
+      background: rgba(239, 68, 68, 0.24);
+      border-color: var(--red);
+      color: #fee2e2;
+    }
+
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1fr 290px;
+      gap: 12px;
+    }
+
+    @media (max-width: 820px) {
+      .main-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .canvas-card {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+
+    .canvas-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 4px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .canvas-head strong {
+      color: var(--text);
+      font-size: 14px;
+    }
+
+    canvas {
+      width: 100%;
+      height: auto;
+      aspect-ratio: 640 / 420;
+      display: block;
+      border-radius: 12px;
+      background: #0b1424;
+      border: 1px solid rgba(148, 163, 184, 0.16);
+    }
+
+    .side-panel {
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .desc {
+      font-size: 13px;
+      line-height: 1.55;
+      color: #cbd5e1;
+      background: rgba(15, 23, 42, 0.5);
+      border-left: 3px solid var(--accent);
+      padding: 8px 10px;
+      border-radius: 0 8px 8px 0;
+    }
+
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .control-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .control-label strong {
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .btn-row button {
+      flex: 1;
+      min-width: 84px;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .stat-box {
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: 10px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stat-box span {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .stat-box strong {
+      font-size: 15px;
+      color: var(--text);
+    }
+
+    .stat-box strong.good { color: var(--green); }
+    .stat-box strong.bad { color: var(--red); }
+    .stat-box strong.gold { color: var(--gold); }
+    .stat-box strong.accent { color: var(--accent); }
+
+    .log-box {
+      font-size: 12px;
+      color: #e2e8f0;
+      background: rgba(15, 23, 42, 0.55);
+      border-radius: 10px;
+      padding: 8px 10px;
+      min-height: 44px;
+      line-height: 1.45;
+      border: 1px solid rgba(148, 163, 184, 0.15);
+    }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="topbar">
+      <div class="brand">
+        <h1>🎲 方差实验室：庄家与幸存者</h1>
+        <span>用直觉挑战数学，亲眼看见抽样、波动、遍歴性与尾部风险</span>
+      </div>
+      <div class="nav-tabs">
+        <button class="tab-btn active" data-lvl="0">1. 高尔顿板</button>
+        <button class="tab-btn" data-lvl="1">2. 遍歴性与凯利</button>
+        <button class="tab-btn" data-lvl="2">3. 黑箱贝叶斯</button>
+        <button class="tab-btn" data-lvl="3">4. 赌徒谬误</button>
+        <button id="soundBtn" class="active">音效开</button>
+      </div>
+    </div>
+
+    <div class="main-grid">
+      <div class="canvas-card">
+        <div class="canvas-head">
+          <strong id="stageTitle">第一关：高尔顿板与大数定律</strong>
+          <span id="stageSub">观察小样本波动与有偏抽样</span>
+        </div>
+        <canvas id="cv" width="640" height="420"></canvas>
+      </div>
+
+      <div class="side-panel">
+        <div id="lvlDesc" class="desc"></div>
+
+        <!-- 关卡 1 控制 -->
+        <div id="ctrl-0" class="ctrl-panel">
+          <div class="control-group">
+            <div class="control-label"><span>钉子偏斜概率 p（右偏）</span><strong id="gBiasVal">0.50</strong></div>
+            <input type="range" id="gBias" min="0.2" max="0.8" step="0.02" value="0.50" />
+          </div>
+          <div class="control-group">
+            <div class="control-label"><span>押注落槽区间</span><strong id="gBetVal">中间 (4-6)</strong></div>
+            <input type="range" id="gBet" min="0" max="2" step="1" value="1" />
+          </div>
+          <div class="btn-row">
+            <button id="gDrop1" class="primary">投 1 球</button>
+            <button id="gDrop10">投 10 球</button>
+            <button id="gDrop100" class="warn">投 100 球</button>
+            <button id="gReset">清空</button>
+          </div>
+        </div>
+
+        <!-- 关卡 2 控制 -->
+        <div id="ctrl-1" class="ctrl-panel hidden">
+          <div class="control-group">
+            <div class="control-label"><span>每轮仓位比例 f（凯利最优≈25%）</span><strong id="kFracVal">25%</strong></div>
+            <input type="range" id="kFrac" min="0.05" max="1.0" step="0.05" value="0.25" />
+          </div>
+          <div class="control-group">
+            <div class="control-label"><span>模拟轮数 T</span><strong id="kStepsVal">80 轮</strong></div>
+            <input type="range" id="kSteps" min="30" max="150" step="10" value="80" />
+          </div>
+          <div class="btn-row">
+            <button id="kRun" class="primary">跑 1 次命运</button>
+            <button id="kCompare" class="warn">同屏对比 100 个平行宇宙</button>
+          </div>
+        </div>
+
+        <!-- 关卡 3 控制 -->
+        <div id="ctrl-2" class="ctrl-panel hidden">
+          <div class="control-group">
+            <div class="control-label"><span>你的估计区间中心</span><strong id="bCenterVal">50%</strong></div>
+            <input type="range" id="bCenter" min="10" max="90" step="1" value="50" />
+          </div>
+          <div class="control-group">
+            <div class="control-label"><span>置信区间宽度（±%）</span><strong id="bWidthVal">±15%</strong></div>
+            <input type="range" id="bWidth" min="5" max="35" step="1" value="15" />
+          </div>
+          <div class="btn-row">
+            <button id="bDraw1" class="primary">抽 1 球 (-10)</button>
+            <button id="bDraw10">抽 10 球 (-60)</button>
+            <button id="bGuess" class="warn">锁定区间开奖</button>
+            <button id="bNew">换新黑箱</button>
+          </div>
+        </div>
+
+        <!-- 关卡 4 控制 -->
+        <div id="ctrl-3" class="ctrl-panel hidden">
+          <div class="control-group">
+            <div class="control-label"><span>初始底注</span><strong id="mBaseVal">10</strong></div>
+            <input type="range" id="mBase" min="5" max="50" step="5" value="10" />
+          </div>
+          <div class="btn-row">
+            <button id="mFlat" class="primary">平注模拟 100 局</button>
+            <button id="mMartingale" class="danger">马丁格尔倍投 100 局</button>
+            <button id="mStreak" class="warn">制造 6 连正</button>
+          </div>
+        </div>
+
+        <div class="stats-grid" id="statsGrid"></div>
+        <div class="log-box" id="logBox">准备就绪，选择任意关卡开始实验。</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const cv = document.getElementById('cv');
+      const ctx = cv.getContext('2d');
+      const W = cv.width, H = cv.height;
+
+      const stageTitle = document.getElementById('stageTitle');
+      const stageSub = document.getElementById('stageSub');
+      const lvlDesc = document.getElementById('lvlDesc');
+      const statsGrid = document.getElementById('statsGrid');
+      const logBox = document.getElementById('logBox');
+      const soundBtn = document.getElementById('soundBtn');
+
+      // --- Web Audio 音效 ---
+      let audioCtx = null;
+      let soundOn = true;
+      function ensureAudio() {
+        if (!soundOn) return null;
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) audioCtx = new AC();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+        return audioCtx;
+      }
+      function beep(freq = 520, dur = 0.05, type = 'triangle', vol = 0.06, slide = null) {
+        const ac = ensureAudio();
+        if (!ac) return;
+        const t = ac.currentTime;
+        const o = ac.createOscillator();
+        const g = ac.createGain();
+        o.type = type;
+        o.frequency.setValueAtTime(freq, t);
+        if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + dur);
+        g.gain.setValueAtTime(vol, t);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        o.connect(g); g.connect(ac.destination);
+        o.start(t); o.stop(t + dur + 0.01);
+      }
+
+      soundBtn.addEventListener('click', () => {
+        soundOn = !soundOn;
+        soundBtn.textContent = soundOn ? '音效开' : '静音';
+        soundBtn.classList.toggle('active', soundOn);
+        if (soundOn) ensureAudio();
+      });
+
+      const META = [
+        {
+          title: '第一关：高尔顿板与大数定律',
+          sub: '抽样、偏斜分布与小样本谬误',
+          desc: '每个球下落经过 9 层钉子，每次以概率 <b>p</b> 向右偏。小样本（N=10）经常长得歪瓜裂枣；只有 N 足够大时，柱状图才会稳定收敛到理论分布。'
+        },
+        {
+          title: '第二关：遍歴性陷阱与凯利准则',
+          sub: '算术平均 (+5%) vs 几何平均真实净值',
+          desc: '抛硬币：正面 <b>+50%</b>，反面 <b>-40%</b>（算术期望=+5%）。全仓梭哈的“群体均值”一路暴涨，但你自己的时间序列几乎必归零。试试滑块寻找最优仓位 <b>f*</b>！'
+        },
+        {
+          title: '第三关：黑箱抽样与贝叶斯更新',
+          sub: '先验、似然与 95% 置信区间',
+          desc: '袋子里隐藏着一个真实红球比例 p*。每次抽样花筹码获取信息，用滑块拖出你的区间。区间越窄，猜中奖励越高——但也越容易踏空。'
+        },
+        {
+          title: '第四关：随机游走与赌徒谬误',
+          sub: '鞅、无记忆性与马丁格尔爆仓风险',
+          desc: '硬币没有记忆！即使刚刚连续出现 6 次正面，下一把依然是 50/50。对比“平注”与“输了就加倍”的资金曲线，感受尾部风险的摧毁力。'
+        }
+      ];
+
+      let currentLvl = 0;
+
+      // ============================================================
+      // 关卡 1：高尔顿板
+      // ============================================================
+      const ROWS = 9;
+      const BINS = ROWS + 1;
+      const gState = {
+        bias: 0.5,
+        betZone: 1, // 0:左(0-3), 1:中(4-6), 2:右(7-9)
+        bins: new Array(BINS).fill(0),
+        balls: [],
+        total: 0,
+        wins: 0,
+        chips: 1000
+      };
+
+      function dropBalls(count) {
+        ensureAudio();
+        for (let i = 0; i < count; i++) {
+          const path = [];
+          let rights = 0;
+          for (let r = 0; r < ROWS; r++) {
+            const goRight = Math.random() < gState.bias ? 1 : 0;
+            path.push(goRight);
+            rights += goRight;
+          }
+          gState.balls.push({
+            row: 0,
+            stepProg: -i * (count > 20 ? 0.08 : 0.25),
+            posR: 0,
+            path,
+            finalBin: rights
+          });
+        }
+        if (count === 1) beep(620, 0.05, 'sine', 0.05, 420);
+        else beep(480, 0.09, 'triangle', 0.06, 720);
+      }
+
+      function settleGaltonBall(bin) {
+        gState.bins[bin]++;
+        gState.total++;
+        const inZone = (gState.betZone === 0 && bin <= 3) ||
+                       (gState.betZone === 1 && bin >= 4 && bin <= 6) ||
+                       (gState.betZone === 2 && bin >= 7);
+        if (inZone) { gState.wins++; gState.chips += 15; }
+        else { gState.chips -= 10; }
+      }
+
+      function drawGalton(dt) {
+        // 更新下落球
+        const startX = W / 2, startY = 48, dx = 42, dy = 26;
+        for (let i = gState.balls.length - 1; i >= 0; i--) {
+          const b = gState.balls[i];
+          b.stepProg += dt * (gState.balls.length > 30 ? 22 : 10);
+          if (b.stepProg >= 1) {
+            if (b.row < ROWS) {
+              b.posR += b.path[b.row];
+              b.row++;
+              b.stepProg = 0;
+              if (gState.balls.length <= 5) beep(360 + b.row * 25, 0.025, 'sine', 0.02);
+            } else {
+              settleGaltonBall(b.finalBin);
+              gState.balls.splice(i, 1);
+            }
+          }
+        }
+
+        // 画钉子
+        ctx.fillStyle = '#475569';
+        for (let r = 0; r < ROWS; r++) {
+          for (let c = 0; c <= r; c++) {
+            const x = startX + (c - r / 2) * dx;
+            const y = startY + r * dy;
+            ctx.beginPath();
+            ctx.arc(x, y, 4, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        // 画下落球
+        for (const b of gState.balls) {
+          if (b.stepProg < 0) continue;
+          const nextR = b.row < ROWS ? b.path[b.row] : 0;
+          const cx = startX + (b.posR + nextR * b.stepProg - (b.row + b.stepProg) / 2) * dx;
+          const cy = startY + (b.row + b.stepProg) * dy - 10;
+          ctx.fillStyle = '#fde047';
+          ctx.beginPath();
+          ctx.arc(cx, cy, 5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // 画底部柱状图与理论二项分布曲线
+        const maxVal = Math.max(8, ...gState.bins);
+        const baseY = H - 30;
+        const maxBarH = 120;
+        const binW = dx - 6;
+
+        // 理论二项分布点
+        function comb(n, k) {
+          let res = 1;
+          for (let i = 1; i <= k; i++) res = res * (n - i + 1) / i;
+          return res;
+        }
+
+        for (let i = 0; i < BINS; i++) {
+          const x = startX + (i - (BINS - 1) / 2) * dx;
+          const h = (gState.bins[i] / maxVal) * maxBarH;
+          const inZone = (gState.betZone === 0 && i <= 3) ||
+                         (gState.betZone === 1 && i >= 4 && i <= 6) ||
+                         (gState.betZone === 2 && i >= 7);
+          ctx.fillStyle = inZone ? 'rgba(56, 189, 248, 0.78)' : 'rgba(100, 116, 139, 0.5)';
+          ctx.fillRect(x - binW / 2, baseY - h, binW, h);
+
+          ctx.fillStyle = '#cbd5e1';
+          ctx.font = '11px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(String(i), x, baseY + 15);
+          if (gState.bins[i] > 0) {
+            ctx.fillStyle = '#f8fafc';
+            ctx.fillText(String(gState.bins[i]), x, baseY - h - 5);
+          }
+        }
+
+        // 理论曲线
+        if (gState.total > 0) {
+          ctx.strokeStyle = '#f59e0b';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          for (let i = 0; i < BINS; i++) {
+            const p = comb(ROWS, i) * Math.pow(gState.bias, i) * Math.pow(1 - gState.bias, ROWS - i);
+            const expected = p * gState.total;
+            const x = startX + (i - (BINS - 1) / 2) * dx;
+            const y = baseY - (expected / maxVal) * maxBarH;
+            if (i === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+        }
+      }
+
+      // ============================================================
+      // 关卡 2：遍歴性与凯利准则 (+50% / -40%)
+      // ============================================================
+      const kState = {
+        frac: 0.25,
+        steps: 80,
+        paths: [], // 多条平行宇宙
+        avgPath: [],
+        lastFinal: 1,
+        medianFinal: 1,
+        ruinRate: 0
+      };
+
+      function runKelly(numPaths = 1) {
+        ensureAudio();
+        const f = kState.frac;
+        const T = kState.steps;
+        kState.paths = [];
+        const finals = [];
+        let ruined = 0;
+
+        for (let p = 0; p < numPaths; p++) {
+          const arr = [100];
+          let w = 100;
+          for (let t = 0; t < T; t++) {
+            const win = Math.random() < 0.5;
+            w = w * (win ? (1 + 0.5 * f) : (1 - 0.4 * f));
+            if (w < 1) w = 0;
+            arr.push(w);
+          }
+          if (w < 50) ruined++;
+          finals.push(w);
+          kState.paths.push(arr);
+        }
+
+        // 计算群体算术平均曲线
+        kState.avgPath = [];
+        for (let t = 0; t <= T; t++) {
+          let sum = 0;
+          for (let p = 0; p < numPaths; p++) sum += kState.paths[p][t];
+          kState.avgPath.push(sum / numPaths);
+        }
+
+        finals.sort((a, b) => a - b);
+        kState.lastFinal = kState.paths[0][T];
+        kState.medianFinal = finals[Math.floor(finals.length / 2)];
+        kState.ruinRate = (ruined / numPaths) * 100;
+
+        const gExp = Math.sqrt((1 + 0.5 * f) * (1 - 0.4 * f)) - 1;
+        logBox.innerHTML = numPaths === 1
+          ? `单次模拟结束：仓位 ${(f * 100).toFixed(0)}%，几何期望 <b>${(gExp * 100).toFixed(2)}%/轮</b>。`
+          : `100 个平行宇宙对比完成！虽然群体算术均值一路飙升，但 <b>${kState.ruinRate.toFixed(0)}%</b> 的个体跌破本金一半。`;
+        beep(kState.medianFinal >= 100 ? 640 : 240, 0.14, 'triangle', 0.07, kState.medianFinal >= 100 ? 860 : 140);
+        updateStats();
+      }
+
+      function drawKelly() {
+        const padL = 54, padR = 20, padT = 30, padB = 34;
+        const cw = W - padL - padR;
+        const ch = H - padT - padB;
+
+        // 对数坐标展示，避免全仓暴涨暴跌压扁曲线
+        const minLog = Math.log10(1);
+        const maxLog = Math.log10(10000);
+        const toY = (val) => {
+          const v = Math.max(1, Math.min(10000, val));
+          return padT + ch * (1 - (Math.log10(v) - minLog) / (maxLog - minLog));
+        };
+        const toX = (t) => padL + (t / kState.steps) * cw;
+
+        // 网格线
+        ctx.strokeStyle = 'rgba(148,163,184,0.16)';
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '11px sans-serif';
+        ctx.textAlign = 'right';
+        [1, 10, 100, 1000, 10000].forEach(v => {
+          const y = toY(v);
+          ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+          ctx.fillText(v === 100 ? '100(本金)' : String(v), padL - 6, y + 4);
+        });
+
+        // 群体算术均值理论线 (1 + 0.05*f)^t
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 2.2;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        for (let t = 0; t <= kState.steps; t++) {
+          const val = 100 * Math.pow(1 + 0.05 * kState.frac, t);
+          if (t === 0) ctx.moveTo(toX(t), toY(val));
+          else ctx.lineTo(toX(t), toY(val));
+        }
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // 平行宇宙样本线
+        if (kState.paths.length > 0) {
+          for (let i = 0; i < kState.paths.length; i++) {
+            const p = kState.paths[i];
+            ctx.strokeStyle = i === 0 ? '#38bdf8' : 'rgba(148, 163, 184, 0.16)';
+            ctx.lineWidth = i === 0 ? 2.8 : 1;
+            ctx.beginPath();
+            for (let t = 0; t < p.length; t++) {
+              if (t === 0) ctx.moveTo(toX(t), toY(p[t]));
+              else ctx.lineTo(toX(t), toY(p[t]));
+            }
+            ctx.stroke();
+          }
+        }
+
+        // 图例
+        ctx.textAlign = 'left';
+        ctx.font = '12px sans-serif';
+        ctx.fillStyle = '#f59e0b';
+        ctx.fillText('--- 理论算术平均 (群体视角)', padL + 8, padT + 14);
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillText('━━ 你的单条时间序列 (个体命运)', padL + 210, padT + 14);
+      }
+
+      // ============================================================
+      // 关卡 3：黑箱贝叶斯抽样
+      // ============================================================
+      const bState = {
+        trueP: 0.35,
+        n: 0,
+        reds: 0,
+        center: 50,
+        width: 15,
+        chips: 500,
+        revealed: false,
+        history: []
+      };
+
+      function newBlackBox() {
+        bState.trueP = Math.round((0.15 + Math.random() * 0.7) * 100) / 100;
+        bState.n = 0;
+        bState.reds = 0;
+        bState.revealed = false;
+        bState.history = [];
+        logBox.innerHTML = '已更换新黑箱！花筹码抽样，用滑块拖出你的置信区间。';
+        updateStats();
+      }
+
+      function drawFromBox(k, cost) {
+        ensureAudio();
+        if (bState.revealed) newBlackBox();
+        bState.chips -= cost;
+        for (let i = 0; i < k; i++) {
+          const isRed = Math.random() < bState.trueP;
+          bState.n++;
+          if (isRed) bState.reds++;
+          bState.history.push(isRed);
+        }
+        beep(k === 1 ? 520 : 680, 0.08, 'sine', 0.06, 780);
+        updateStats();
+      }
+
+      function guessBlackBox() {
+        ensureAudio();
+        bState.revealed = true;
+        const low = bState.center - bState.width;
+        const high = bState.center + bState.width;
+        const actual = bState.trueP * 100;
+        const hit = actual >= low && actual <= high;
+        if (hit) {
+          const reward = Math.round(350 - bState.width * 7);
+          bState.chips += Math.max(50, reward);
+          logBox.innerHTML = `✅ 猜中！真实红球比例是 <b>${actual.toFixed(0)}%</b>，奖励 +${Math.max(50, reward)} 筹码！`;
+          beep(523, 0.14, 'triangle', 0.1, 1046);
+        } else {
+          logBox.innerHTML = `❌ 踏空！真实红球比例是 <b>${actual.toFixed(0)}%</b>，你的区间 [${low}%, ${high}%] 没包住它。`;
+          beep(220, 0.2, 'sawtooth', 0.08, 110);
+        }
+        updateStats();
+      }
+
+      function drawBayes() {
+        // 上部绘制 Beta(1+reds, 1+blues) 后验概率密度曲线
+        const a = 1 + bState.reds;
+        const b = 1 + (bState.n - bState.reds);
+        const padL = 44, padR = 24, padT = 36, padB = 110;
+        const cw = W - padL - padR;
+        const ch = H - padT - padB;
+
+        // 采样计算未归一化 PDF
+        const pts = [];
+        let maxY = 0;
+        for (let i = 0; i <= 100; i++) {
+          const p = i / 100;
+          const y = Math.pow(Math.max(p, 0.001), a - 1) * Math.pow(Math.max(1 - p, 0.001), b - 1);
+          pts.push(y);
+          if (y > maxY) maxY = y;
+        }
+
+        // 画用户估计置信区间阴影
+        const lowX = padL + ((bState.center - bState.width) / 100) * cw;
+        const highX = padL + ((bState.center + bState.width) / 100) * cw;
+        ctx.fillStyle = 'rgba(245, 158, 11, 0.22)';
+        ctx.fillRect(Math.max(padL, lowX), padT, Math.min(padL + cw, highX) - Math.max(padL, lowX), ch);
+
+        // 后验曲线
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        for (let i = 0; i <= 100; i++) {
+          const x = padL + (i / 100) * cw;
+          const y = padT + ch - (pts[i] / (maxY || 1)) * (ch - 10);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        // 若开奖则画出真实值竖线
+        if (bState.revealed) {
+          const tx = padL + bState.trueP * cw;
+          ctx.strokeStyle = '#10b981';
+          ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.moveTo(tx, padT); ctx.lineTo(tx, padT + ch); ctx.stroke();
+          ctx.fillStyle = '#10b981';
+          ctx.font = 'bold 13px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(`真实值 ${(bState.trueP * 100).toFixed(0)}%`, tx, padT - 10);
+        }
+
+        // X轴刻度
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '11px sans-serif';
+        ctx.textAlign = 'center';
+        for (let i = 0; i <= 100; i += 10) {
+          ctx.fillText(`${i}%`, padL + (i / 100) * cw, padT + ch + 18);
+        }
+
+        // 底部显示抽样球序列
+        const startY = H - 68;
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = '12px sans-serif';
+        ctx.fillText(`最近抽样 (${bState.reds} 红 / ${bState.n - bState.reds} 蓝):`, padL, startY - 10);
+        const recent = bState.history.slice(-26);
+        recent.forEach((isRed, idx) => {
+          ctx.fillStyle = isRed ? '#ef4444' : '#38bdf8';
+          ctx.beginPath();
+          ctx.arc(padL + 10 + idx * 21, startY + 14, 7.5, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
+
+      // ============================================================
+      // 关卡 4：随机游走与赌徒谬误
+      // ============================================================
+      const mState = {
+        baseBet: 10,
+        flatPath: [500],
+        martPath: [500],
+        streak: [],
+        ruined: false
+      };
+
+      function simRandomWalk(mode) {
+        ensureAudio();
+        let w = 500;
+        let bet = mState.baseBet;
+        const arr = [w];
+        let ruined = false;
+        for (let i = 0; i < 100; i++) {
+          const win = Math.random() < 0.5;
+          if (w <= 0) {
+            arr.push(0);
+            ruined = true;
+            continue;
+          }
+          const stake = Math.min(w, mode === 'flat' ? mState.baseBet : bet);
+          if (win) {
+            w += stake;
+            bet = mState.baseBet;
+          } else {
+            w -= stake;
+            bet *= 2;
+          }
+          arr.push(Math.max(0, w));
+        }
+        if (mode === 'flat') mState.flatPath = arr;
+        else { mState.martPath = arr; mState.ruined = ruined; }
+        beep(ruined ? 180 : 540, 0.14, 'triangle', 0.07, ruined ? 90 : 720);
+        logBox.innerHTML = mode === 'flat'
+          ? `平注 100 局结束：最终资金 <b>${arr[100]}</b>（平滑波动，不易归零）。`
+          : ruined
+            ? `💥 马丁格尔倍投爆仓！连续几把反面让仓位指数级放大，瞬间清空。`
+            : `马丁格尔暂时幸存（资金 <b>${arr[100]}</b>），但这种收益是以极小概率归零为代价的。`;
+        updateStats();
+      }
+
+      function makeStreak() {
+        ensureAudio();
+        mState.streak = ['正', '正', '正', '正', '正', '正'];
+        const next = Math.random() < 0.5 ? '正' : '反';
+        mState.streak.push(next);
+        logBox.innerHTML = `已连续出现 6 个「正」！下一把开出的是：<b>${next}</b>（概率依然是 50% / 50%）。`;
+        beep(580, 0.08, 'sine', 0.07);
+        updateStats();
+      }
+
+      function drawMartingale() {
+        const padL = 52, padR = 20, padT = 36, padB = 54;
+        const cw = W - padL - padR;
+        const ch = H - padT - padB;
+        const maxV = Math.max(1000, ...mState.flatPath, ...mState.martPath);
+        const toX = (i) => padL + (i / 100) * cw;
+        const toY = (v) => padT + ch - (v / maxV) * ch;
+
+        ctx.strokeStyle = 'rgba(148,163,184,0.16)';
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '11px sans-serif';
+        ctx.textAlign = 'right';
+        [0, 500, Math.round(maxV)].forEach(v => {
+          const y = toY(v);
+          ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+          ctx.fillText(String(v), padL - 6, y + 4);
+        });
+
+        // 平注曲线
+        ctx.strokeStyle = '#10b981';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        mState.flatPath.forEach((v, i) => i === 0 ? ctx.moveTo(toX(i), toY(v)) : ctx.lineTo(toX(i), toY(v)));
+        ctx.stroke();
+
+        // 倍投曲线
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        mState.martPath.forEach((v, i) => i === 0 ? ctx.moveTo(toX(i), toY(v)) : ctx.lineTo(toX(i), toY(v)));
+        ctx.stroke();
+
+        ctx.textAlign = 'left';
+        ctx.font = '12px sans-serif';
+        ctx.fillStyle = '#10b981';
+        ctx.fillText('━━ 平注资金曲线', padL + 8, padT + 14);
+        ctx.fillStyle = '#ef4444';
+        ctx.fillText('━━ 马丁格尔倍投曲线', padL + 140, padT + 14);
+
+        if (mState.streak.length > 0) {
+          ctx.fillStyle = '#e2e8f0';
+          ctx.fillText('连胜序列演示：', padL, H - 18);
+          mState.streak.forEach((s, i) => {
+            ctx.fillStyle = i === 6 ? '#f59e0b' : '#38bdf8';
+            ctx.beginPath();
+            ctx.arc(padL + 106 + i * 28, H - 22, 10, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#0f172a';
+            ctx.font = 'bold 11px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(s, padL + 106 + i * 28, H - 18);
+          });
+        }
+      }
+
+      // ============================================================
+      // 通用统计与切换
+      // ============================================================
+      function updateStats() {
+        let items = [];
+        if (currentLvl === 0) {
+          const wr = gState.total ? ((gState.wins / gState.total) * 100).toFixed(1) + '%' : '-';
+          items = [
+            ['累计样本 N', gState.total, 'accent'],
+            ['押注胜率', wr, 'good'],
+            ['当前筹码', gState.chips, gState.chips >= 1000 ? 'gold' : 'bad'],
+            ['偏斜概率 p', gState.bias.toFixed(2), '']
+          ];
+        } else if (currentLvl === 1) {
+          const gExp = (Math.sqrt((1 + 0.5 * kState.frac) * (1 - 0.4 * kState.frac)) - 1) * 100;
+          items = [
+            ['几何期望/轮', gExp.toFixed(2) + '%', gExp >= 0 ? 'good' : 'bad'],
+            ['单次终值', kState.lastFinal.toFixed(0), 'accent'],
+            ['中位数终值', kState.medianFinal.toFixed(0), 'gold'],
+            ['亏半比例', kState.ruinRate.toFixed(0) + '%', kState.ruinRate > 30 ? 'bad' : 'good']
+          ];
+        } else if (currentLvl === 2) {
+          const est = bState.n ? ((bState.reds / bState.n) * 100).toFixed(1) + '%' : '-';
+          items = [
+            ['抽样次数 N', bState.n, 'accent'],
+            ['样本红球率', est, 'gold'],
+            ['当前筹码', bState.chips, bState.chips >= 500 ? 'good' : 'bad'],
+            ['区间宽度', `±${bState.width}%`, '']
+          ];
+        } else {
+          items = [
+            ['平注末值', mState.flatPath[mState.flatPath.length - 1], 'good'],
+            ['倍投末值', mState.martPath[mState.martPath.length - 1], mState.martPath[mState.martPath.length - 1] === 0 ? 'bad' : 'accent'],
+            ['初始资金', 500, ''],
+            ['基础底注', mState.baseBet, 'gold']
+          ];
+        }
+        statsGrid.innerHTML = items.map(([k, v, cls]) =>
+          `<div class="stat-box"><span>${k}</span><strong class="${cls}">${v}</strong></div>`
+        ).join('');
+      }
+
+      function switchLevel(lvl) {
+        currentLvl = lvl;
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', Number(b.dataset.lvl) === lvl));
+        document.querySelectorAll('.ctrl-panel').forEach((p, idx) => p.classList.toggle('hidden', idx !== lvl));
+        stageTitle.textContent = META[lvl].title;
+        stageSub.textContent = META[lvl].sub;
+        lvlDesc.innerHTML = META[lvl].desc;
+        updateStats();
+      }
+
+      // 绑定事件
+      document.querySelectorAll('.tab-btn').forEach(b => {
+        b.addEventListener('click', () => { ensureAudio(); beep(460, 0.04, 'sine', 0.04); switchLevel(Number(b.dataset.lvl)); });
+      });
+
+      // 关 1
+      document.getElementById('gBias').addEventListener('input', e => {
+        gState.bias = Number(e.target.value);
+        document.getElementById('gBiasVal').textContent = gState.bias.toFixed(2);
+        updateStats();
+      });
+      document.getElementById('gBet').addEventListener('input', e => {
+        gState.betZone = Number(e.target.value);
+        document.getElementById('gBetVal').textContent = ['偏左 (0-3)', '中间 (4-6)', '偏右 (7-9)'][gState.betZone];
+      });
+      document.getElementById('gDrop1').addEventListener('click', () => dropBalls(1));
+      document.getElementById('gDrop10').addEventListener('click', () => dropBalls(10));
+      document.getElementById('gDrop100').addEventListener('click', () => dropBalls(100));
+      document.getElementById('gReset').addEventListener('click', () => {
+        gState.bins.fill(0); gState.balls = []; gState.total = 0; gState.wins = 0; gState.chips = 1000; updateStats();
+      });
+
+      // 关 2
+      document.getElementById('kFrac').addEventListener('input', e => {
+        kState.frac = Number(e.target.value);
+        document.getElementById('kFracVal').textContent = Math.round(kState.frac * 100) + '%';
+        updateStats();
+      });
+      document.getElementById('kSteps').addEventListener('input', e => {
+        kState.steps = Number(e.target.value);
+        document.getElementById('kStepsVal').textContent = kState.steps + ' 轮';
+      });
+      document.getElementById('kRun').addEventListener('click', () => runKelly(1));
+      document.getElementById('kCompare').addEventListener('click', () => runKelly(100));
+
+      // 关 3
+      document.getElementById('bCenter').addEventListener('input', e => {
+        bState.center = Number(e.target.value);
+        document.getElementById('bCenterVal').textContent = bState.center + '%';
+      });
+      document.getElementById('bWidth').addEventListener('input', e => {
+        bState.width = Number(e.target.value);
+        document.getElementById('bWidthVal').textContent = `±${bState.width}%`;
+        updateStats();
+      });
+      document.getElementById('bDraw1').addEventListener('click', () => drawFromBox(1, 10));
+      document.getElementById('bDraw10').addEventListener('click', () => drawFromBox(10, 60));
+      document.getElementById('bGuess').addEventListener('click', guessBlackBox);
+      document.getElementById('bNew').addEventListener('click', newBlackBox);
+
+      // 关 4
+      document.getElementById('mBase').addEventListener('input', e => {
+        mState.baseBet = Number(e.target.value);
+        document.getElementById('mBaseVal').textContent = mState.baseBet;
+        updateStats();
+      });
+      document.getElementById('mFlat').addEventListener('click', () => simRandomWalk('flat'));
+      document.getElementById('mMartingale').addEventListener('click', () => simRandomWalk('martingale'));
+      document.getElementById('mStreak').addEventListener('click', makeStreak);
+
+      // 主渲染循环
+      let lastT = performance.now();
+      function loop(now) {
+        const dt = Math.min(0.05, (now - lastT) / 1000);
+        lastT = now;
+        ctx.clearRect(0, 0, W, H);
+        if (currentLvl === 0) { drawGalton(dt); updateStats(); }
+        else if (currentLvl === 1) drawKelly();
+        else if (currentLvl === 2) drawBayes();
+        else drawMartingale();
+        requestAnimationFrame(loop);
+      }
+
+      switchLevel(0);
+      runKelly(100);
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
